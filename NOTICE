@@ -1,0 +1,29 @@
+stockade
+========
+
+stockade is an unofficial, independent fork of herdr
+(https://github.com/herdrdev/herdr), a terminal workspace manager for
+coding agents. It is not affiliated with, endorsed by, or supported by the
+herdr authors.
+
+The original work is licensed under the Apache License, Version 2.0 (see
+LICENSE). This fork keeps that license and redistributes the herdr source
+with modifications, as permitted by section 4 of the License:
+
+  * The unmodified license text is in LICENSE.
+  * Original copyright, patent, trademark and attribution notices in the
+    source are retained.
+  * Files changed in this fork carry that change in the git history of this
+    repository, which is the authoritative record of what differs from
+    upstream. The upstream baseline is the `upstream-mirror` branch.
+  * The names and logos of herdr belong to their owners and are not licensed
+    for use by this fork.
+
+Third-party components keep their own licenses and notices:
+
+  * vendor/libghostty-vt   (Ghostty project, MIT)
+  * vendor/portable-pty    (Wez Furlong, MIT)
+  * packaging/windows/licenses/   notices for bundled Windows components
+  * Cargo dependencies, under the licenses declared by each crate
+
+Contributions to this fork are made under the same Apache-2.0 terms.
