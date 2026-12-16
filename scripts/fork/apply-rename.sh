@@ -202,6 +202,65 @@ for path in files:
 PYENV
 fi
 
+# --- 2c. Installed agent-integration artifacts -----------------------------
+# `integration install` writes hook scripts and plugin files into the agents'
+# own config dirs (~/.claude/hooks, ~/.codex, opencode plugins, ...) and
+# registers them by path or by block name. Those dirs are shared with an
+# installed herdr, so with the upstream names a stockade install overwrote the
+# herdr hook with one that only understands STOCKADE_* (herdr lost agent state)
+# and an uninstall in either product removed the other's entries. Distinct
+# names let both coexist: each hook is a no-op outside its own product's panes.
+# The assets keep their upstream file names; only the *installed* names, the
+# config block names and the two asset references to installed siblings change.
+INTEGRATION_RE='(["'"'"'`])((?:\.{1,2}/)?)herdr-(agent-state|agent-session|omp-agent-state|tui-session|tui-state|opencode)'
+INTEGRATION_FILES=(src/integration/*.rs src/integration/config_file/*.rs
+  src/integration/assets/opencode/tui.js src/integration/assets/hermes/plugin.yaml
+  tests/cli/sessions.rs)
+
+if [ "$check_only" = 1 ]; then
+  if grep -qE "([\"'\`])((\.{1,2}/)?)herdr-(agent-state|agent-session|omp-agent-state|tui-session|tui-state|opencode)|^name: herdr-agent-state\$|- herdr-agent-state" "${INTEGRATION_FILES[@]}" 2>/dev/null; then
+    echo "pending: installed integration artifact names"
+    pending=1
+  elif grep -qE "herdr-agent-state([^.A-Za-z0-9_-]|$)" src/integration/config_edit.rs src/integration/tests.rs; then
+    echo "pending: bare hermes plugin name"
+    pending=1
+  fi
+else
+  python3 -I - "$FORK_BIN" "$INTEGRATION_RE" "${INTEGRATION_FILES[@]}" <<'PYINTEG'
+import pathlib, re, sys
+name, regex, files = sys.argv[1], sys.argv[2], sys.argv[3:]
+pattern = re.compile(regex)
+for file in files:
+    path = pathlib.Path(file)
+    if not path.is_file():
+        continue
+    text = path.read_text(encoding="utf-8")
+    out = pattern.sub(rf"\1\2{name}-\3", text)
+    out = re.sub(r"(?m)^name: herdr-agent-state$", f"name: {name}-agent-state", out)
+    # YAML list items: the hermes plugin is enabled by name in the agent's config.
+    out = re.sub(r"(- )herdr-agent-state", rf"\1{name}-agent-state", out)
+    if path.name in ("config_edit.rs", "tests.rs"):
+        # Bare plugin name (no file extension) in hermes config handling and its tests.
+        out = re.sub(r"herdr-agent-state(?![.\w-])", f"{name}-agent-state", out)
+    if out != text:
+        path.write_text(out, encoding="utf-8")
+        print(f"renamed: {path}")
+PYINTEG
+fi
+
+run src/integration/mod.rs \
+  'const GROK_HOOK_CONFIG_INSTALL_NAME: &str = "herdr.json";' \
+  "const GROK_HOOK_CONFIG_INSTALL_NAME: &str = \"${FORK_BIN}.json\";"
+run src/integration/mod.rs \
+  'const ANTIGRAVITY_CLI_HOOK_BLOCK_NAME: &str = "herdr";' \
+  "const ANTIGRAVITY_CLI_HOOK_BLOCK_NAME: &str = \"${FORK_BIN}\";"
+run src/integration/mod.rs \
+  'const KIMI_CONFIG_BLOCK_BEGIN: &str = "# >>> herdr kimi integration";' \
+  "const KIMI_CONFIG_BLOCK_BEGIN: &str = \"# >>> ${FORK_BIN} kimi integration\";"
+run src/integration/mod.rs \
+  'const KIMI_CONFIG_BLOCK_END: &str = "# <<< herdr kimi integration";' \
+  "const KIMI_CONFIG_BLOCK_END: &str = \"# <<< ${FORK_BIN} kimi integration\";"
+
 # --- 3. Update endpoints ----------------------------------------------------
 # Without this, stockade would self-update into the official herdr binary and
 # `remote attach` would install the official build on remote hosts.
