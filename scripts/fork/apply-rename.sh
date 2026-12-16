@@ -156,6 +156,51 @@ run src/logging.rs \
   'EnvFilter::new("herdr=info")' \
   "EnvFilter::new(\"${FORK_BIN}=info\")"
 
+# --- 2b. Process-identity environment variables ----------------------------
+# The program writes these into every pane and plugin it spawns, and reads them
+# back to find "its" server. If both products used the same names, a stockade
+# started inside a herdr pane would talk to the herdr server (and be refused as
+# "nested"), and a herdr CLI run inside a stockade pane would talk to stockade.
+# Renaming exactly this family gives symmetric isolation. Deliberately NOT
+# renamed: HERDR_PLUGIN_* (the plugin contract, so upstream plugins keep
+# working), HERDR_CONFIG_PATH and HERDR_LOG (set by the user, not propagated),
+# and test-only variables.
+ENV_FAMILY='ENV|SOCKET_PATH|CLIENT_SOCKET_PATH|SESSION|PANE_ID|TAB_ID|WORKSPACE_ID|BIN_PATH'
+ENV_TARGETS=(src tests scripts/release_perf_case.sh scripts/smoke_live_handoff_sessions.sh
+  scripts/seed_navigator_demo.sh scripts/test_hermes_integration_asset.py)
+UPPER_BIN="$(printf '%s' "$FORK_BIN" | tr '[:lower:]' '[:upper:]')"
+
+if [ "$check_only" = 1 ]; then
+  if grep -rIqwE --exclude=fork_isolation.rs "HERDR_(${ENV_FAMILY})" "${ENV_TARGETS[@]}"; then
+    echo "pending: HERDR_* identity environment variables"
+    pending=1
+  fi
+else
+  python3 -I - "$UPPER_BIN" "$ENV_FAMILY" "${ENV_TARGETS[@]}" <<'PYENV'
+import pathlib, re, sys
+prefix, family, targets = sys.argv[1], sys.argv[2], sys.argv[3:]
+# \b keeps HERDR_ENV_VAR, HERDR_ENV_VALUE and HERDR_PANE_ID_ENV_VAR untouched.
+pattern = re.compile(rf"\bHERDR_({family})\b")
+files = []
+for target in targets:
+    path = pathlib.Path(target)
+    files += sorted(path.rglob("*")) if path.is_dir() else [path]
+for path in files:
+    # fork_isolation.rs keeps the upstream names on purpose: it simulates a herdr
+    # pane and asserts that those names have no effect.
+    if not path.is_file() or path.name == "fork_isolation.rs":
+        continue
+    try:
+        text = path.read_text(encoding="utf-8")
+    except UnicodeDecodeError:
+        continue
+    out = pattern.sub(rf"{prefix}_\1", text)
+    if out != text:
+        path.write_text(out, encoding="utf-8")
+        print(f"renamed: {path}")
+PYENV
+fi
+
 # --- 3. Update endpoints ----------------------------------------------------
 # Without this, stockade would self-update into the official herdr binary and
 # `remote attach` would install the official build on remote hosts.
