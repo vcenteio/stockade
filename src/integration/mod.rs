@@ -33,16 +33,16 @@ pub(crate) use types::{
 /// agent registry provides first-class target registration.
 pub(crate) const EXPERIMENTAL_INTEGRATION_TARGET_LABELS: &[&str] = &["letta"];
 
-const PI_EXTENSION_INSTALL_NAME: &str = "herdr-agent-state.ts";
+const PI_EXTENSION_INSTALL_NAME: &str = "stockade-agent-state.ts";
 const PI_EXTENSION_ASSET: &str = include_str!("assets/pi/herdr-agent-state.ts");
 const PI_INTEGRATION_VERSION: u32 = 9;
-const OMP_EXTENSION_INSTALL_NAME: &str = "herdr-omp-agent-state.ts";
+const OMP_EXTENSION_INSTALL_NAME: &str = "stockade-omp-agent-state.ts";
 const OMP_EXTENSION_ASSET: &str = include_str!("assets/omp/herdr-agent-state.ts");
 const OMP_INTEGRATION_VERSION: u32 = 10;
 const CLAUDE_HOOK_INSTALL_NAME: &str = if cfg!(windows) {
-    "herdr-agent-state.ps1"
+    "stockade-agent-state.ps1"
 } else {
-    "herdr-agent-state.sh"
+    "stockade-agent-state.sh"
 };
 const CLAUDE_HOOK_ASSET: &str = if cfg!(windows) {
     include_str!("assets/claude/herdr-agent-state.ps1")
@@ -51,9 +51,9 @@ const CLAUDE_HOOK_ASSET: &str = if cfg!(windows) {
 };
 const CLAUDE_INTEGRATION_VERSION: u32 = 11;
 const CODEX_HOOK_INSTALL_NAME: &str = if cfg!(windows) {
-    "herdr-agent-state.ps1"
+    "stockade-agent-state.ps1"
 } else {
-    "herdr-agent-state.sh"
+    "stockade-agent-state.sh"
 };
 const CODEX_HOOK_ASSET: &str = if cfg!(windows) {
     include_str!("assets/codex/herdr-agent-state.ps1")
@@ -62,9 +62,9 @@ const CODEX_HOOK_ASSET: &str = if cfg!(windows) {
 };
 const CODEX_INTEGRATION_VERSION: u32 = 10;
 const KIMI_HOOK_INSTALL_NAME: &str = if cfg!(windows) {
-    "herdr-agent-state.ps1"
+    "stockade-agent-state.ps1"
 } else {
-    "herdr-agent-state.sh"
+    "stockade-agent-state.sh"
 };
 const KIMI_HOOK_ASSET: &str = if cfg!(windows) {
     include_str!("assets/kimi/herdr-agent-state.ps1")
@@ -72,8 +72,8 @@ const KIMI_HOOK_ASSET: &str = if cfg!(windows) {
     include_str!("assets/kimi/herdr-agent-state.sh")
 };
 const KIMI_INTEGRATION_VERSION: u32 = 8;
-const KIMI_CONFIG_BLOCK_BEGIN: &str = "# >>> herdr kimi integration";
-const KIMI_CONFIG_BLOCK_END: &str = "# <<< herdr kimi integration";
+const KIMI_CONFIG_BLOCK_BEGIN: &str = "# >>> stockade kimi integration";
+const KIMI_CONFIG_BLOCK_END: &str = "# <<< stockade kimi integration";
 const KIMI_MIN_VERSION: &str = "0.14.0";
 const KIMI_ASK_USER_QUESTION_MATCHER: &str = "^AskUserQuestion$";
 const KIMI_OTHER_TOOL_MATCHER: &str = "^(?!AskUserQuestion$).*$";
@@ -104,9 +104,9 @@ const KIMI_HOOK_EVENTS: [(&str, Option<&str>, &str); 12] = [
     ("Interrupt", None, "idle"),
 ];
 const COPILOT_HOOK_INSTALL_NAME: &str = if cfg!(windows) {
-    "herdr-agent-state.ps1"
+    "stockade-agent-state.ps1"
 } else {
-    "herdr-agent-state.sh"
+    "stockade-agent-state.sh"
 };
 const COPILOT_HOOK_ASSET: &str = if cfg!(windows) {
     include_str!("assets/copilot/herdr-agent-state.ps1")
@@ -127,9 +127,9 @@ const COPILOT_REMOVED_LIFECYCLE_HOOK_EVENTS: [&str; 9] = [
     "sessionStart",
 ];
 const DEVIN_HOOK_INSTALL_NAME: &str = if cfg!(windows) {
-    "herdr-agent-state.ps1"
+    "stockade-agent-state.ps1"
 } else {
-    "herdr-agent-state.sh"
+    "stockade-agent-state.sh"
 };
 const DEVIN_HOOK_ASSET: &str = if cfg!(windows) {
     include_str!("assets/devin/herdr-agent-state.ps1")
@@ -154,9 +154,9 @@ const DEVIN_REMOVED_LIFECYCLE_HOOK_EVENTS: [(&str, &str); 6] = [
     ("SessionEnd", "release"),
 ];
 const DROID_HOOK_INSTALL_NAME: &str = if cfg!(windows) {
-    "herdr-agent-state.ps1"
+    "stockade-agent-state.ps1"
 } else {
-    "herdr-agent-state.sh"
+    "stockade-agent-state.sh"
 };
 const DROID_HOOK_ASSET: &str = if cfg!(windows) {
     include_str!("assets/droid/herdr-agent-state.ps1")
@@ -176,28 +176,28 @@ const DROID_REMOVED_LIFECYCLE_HOOK_EVENTS: [(&str, &str); 9] = [
     ("PreCompact", "working"),
     ("SessionEnd", "release"),
 ];
-const OPENCODE_PLUGIN_INSTALL_NAME: &str = "herdr-agent-state.js";
+const OPENCODE_PLUGIN_INSTALL_NAME: &str = "stockade-agent-state.js";
 const OPENCODE_PLUGIN_ASSET: &str = include_str!("assets/opencode/herdr-agent-state.js");
-const OPENCODE_TUI_PLUGIN_INSTALL_NAME: &str = "herdr-tui-session.js";
-const OPENCODE_TUI_PLUGIN_SPEC: &str = "./herdr-tui-session.js";
+const OPENCODE_TUI_PLUGIN_INSTALL_NAME: &str = "stockade-tui-session.js";
+const OPENCODE_TUI_PLUGIN_SPEC: &str = "./stockade-tui-session.js";
 const OPENCODE_TUI_PLUGIN_ASSET: &str = include_str!("assets/opencode/herdr-tui-session.js");
-const OPENCODE_V2_TUI_PLUGIN_DIR: &str = "herdr-opencode";
-const OPENCODE_V2_TUI_PLUGIN_SPEC: &str = "./herdr-opencode";
+const OPENCODE_V2_TUI_PLUGIN_DIR: &str = "stockade-opencode";
+const OPENCODE_V2_TUI_PLUGIN_SPEC: &str = "./stockade-opencode";
 const OPENCODE_V2_TUI_PLUGIN_ASSET: &str = include_str!("assets/opencode/tui.js");
 const OPENCODE_INTEGRATION_VERSION: u32 = 13;
-const KILO_PLUGIN_INSTALL_NAME: &str = "herdr-agent-state.js";
+const KILO_PLUGIN_INSTALL_NAME: &str = "stockade-agent-state.js";
 const KILO_PLUGIN_ASSET: &str = include_str!("assets/kilo/herdr-agent-state.js");
 const KILO_INTEGRATION_VERSION: u32 = 4;
-const HERMES_PLUGIN_INSTALL_NAME: &str = "herdr-agent-state";
+const HERMES_PLUGIN_INSTALL_NAME: &str = "stockade-agent-state";
 const HERMES_PLUGIN_MANIFEST_INSTALL_NAME: &str = "plugin.yaml";
 const HERMES_PLUGIN_INIT_INSTALL_NAME: &str = "__init__.py";
 const HERMES_PLUGIN_MANIFEST_ASSET: &str = include_str!("assets/hermes/plugin.yaml");
 const HERMES_PLUGIN_INIT_ASSET: &str = include_str!("assets/hermes/__init__.py");
 const HERMES_INTEGRATION_VERSION: u32 = 5;
 const QODERCLI_HOOK_INSTALL_NAME: &str = if cfg!(windows) {
-    "herdr-agent-state.ps1"
+    "stockade-agent-state.ps1"
 } else {
-    "herdr-agent-state.sh"
+    "stockade-agent-state.sh"
 };
 const QODERCLI_HOOK_ASSET: &str = if cfg!(windows) {
     include_str!("assets/qodercli/herdr-agent-state.ps1")
@@ -207,9 +207,9 @@ const QODERCLI_HOOK_ASSET: &str = if cfg!(windows) {
 const QODERCLI_INTEGRATION_VERSION: u32 = 4;
 const QODERCLI_HOOK_EVENTS: [(&str, &str); 1] = [("SessionStart", "session")];
 const QWEN_HOOK_INSTALL_NAME: &str = if cfg!(windows) {
-    "herdr-agent-session.ps1"
+    "stockade-agent-session.ps1"
 } else {
-    "herdr-agent-session.sh"
+    "stockade-agent-session.sh"
 };
 const QWEN_HOOK_ASSET: &str = if cfg!(windows) {
     include_str!("assets/qwen/herdr-agent-session.ps1")
@@ -219,9 +219,9 @@ const QWEN_HOOK_ASSET: &str = if cfg!(windows) {
 const QWEN_INTEGRATION_VERSION: u32 = 2;
 const QWEN_HOOK_EVENTS: [(&str, &str); 1] = [("SessionStart", "session")];
 const LETTA_HOOK_INSTALL_NAME: &str = if cfg!(windows) {
-    "herdr-agent-session.ps1"
+    "stockade-agent-session.ps1"
 } else {
-    "herdr-agent-session.sh"
+    "stockade-agent-session.sh"
 };
 const LETTA_HOOK_ASSET: &str = if cfg!(windows) {
     include_str!("assets/letta/herdr-agent-session.ps1")
@@ -245,9 +245,9 @@ const QODERCLI_REMOVED_LIFECYCLE_HOOK_EVENTS: [(&str, &str); 12] = [
     ("SessionEnd", "release"),
 ];
 const CURSOR_HOOK_INSTALL_NAME: &str = if cfg!(windows) {
-    "herdr-agent-state.ps1"
+    "stockade-agent-state.ps1"
 } else {
-    "herdr-agent-state.sh"
+    "stockade-agent-state.sh"
 };
 const CURSOR_HOOK_ASSET: &str = if cfg!(windows) {
     include_str!("assets/cursor/herdr-agent-state.ps1")
@@ -256,9 +256,9 @@ const CURSOR_HOOK_ASSET: &str = if cfg!(windows) {
 };
 const CURSOR_INTEGRATION_VERSION: u32 = 2;
 #[cfg(windows)]
-const ANTIGRAVITY_CLI_HOOK_INSTALL_NAME: &str = "herdr-agent-state.ps1";
+const ANTIGRAVITY_CLI_HOOK_INSTALL_NAME: &str = "stockade-agent-state.ps1";
 #[cfg(not(windows))]
-const ANTIGRAVITY_CLI_HOOK_INSTALL_NAME: &str = "herdr-agent-state.sh";
+const ANTIGRAVITY_CLI_HOOK_INSTALL_NAME: &str = "stockade-agent-state.sh";
 #[cfg(windows)]
 const ANTIGRAVITY_CLI_HOOK_ASSET: &str =
     include_str!("assets/antigravity_cli/herdr-agent-state.ps1");
@@ -268,7 +268,7 @@ const ANTIGRAVITY_CLI_HOOK_ASSET: &str =
 const ANTIGRAVITY_CLI_INTEGRATION_VERSION: u32 = 4;
 /// Antigravity CLI keys `hooks.json` by hook name, so every Herdr entry lives
 /// under one Herdr-owned block that install rewrites and uninstall removes.
-const ANTIGRAVITY_CLI_HOOK_BLOCK_NAME: &str = "herdr";
+const ANTIGRAVITY_CLI_HOOK_BLOCK_NAME: &str = "stockade";
 const ANTIGRAVITY_CLI_HOOK_TIMEOUT_SEC: u64 = 10;
 /// `(event, reported action)`. Session-only: `PreInvocation` is the only event
 /// we need because it carries `conversationId`. The others cannot express
@@ -282,9 +282,9 @@ const ANTIGRAVITY_CLI_HOOK_TIMEOUT_SEC: u64 = 10;
 const ANTIGRAVITY_CLI_HOOK_EVENTS: [(&str, &str); 1] = [("PreInvocation", "session")];
 const INTEGRATION_VERSION_MARKER: &str = "HERDR_INTEGRATION_VERSION=";
 const MASTRACODE_HOOK_INSTALL_NAME: &str = if cfg!(windows) {
-    "herdr-agent-state.ps1"
+    "stockade-agent-state.ps1"
 } else {
-    "herdr-agent-state.sh"
+    "stockade-agent-state.sh"
 };
 const MASTRACODE_HOOK_ASSET: &str = if cfg!(windows) {
     include_str!("assets/mastracode/herdr-agent-state.ps1")
@@ -309,11 +309,11 @@ const MASTRACODE_HOOK_EVENTS: [(&str, &str); 11] = [
     ("Stop", "idle"),
 ];
 const GROK_HOOK_INSTALL_NAME: &str = if cfg!(windows) {
-    "herdr-agent-state.ps1"
+    "stockade-agent-state.ps1"
 } else {
-    "herdr-agent-state.sh"
+    "stockade-agent-state.sh"
 };
-const GROK_HOOK_CONFIG_INSTALL_NAME: &str = "herdr.json";
+const GROK_HOOK_CONFIG_INSTALL_NAME: &str = "stockade.json";
 const GROK_HOOK_ASSET: &str = if cfg!(windows) {
     include_str!("assets/grok/herdr-agent-state.ps1")
 } else {

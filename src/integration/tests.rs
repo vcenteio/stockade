@@ -2650,7 +2650,7 @@ fn opencode_reuses_json_registration_in_symlinked_config_directory() {
     std::os::unix::fs::symlink(&dotfiles, &dir).unwrap();
     std::env::set_var("HOME", &home);
     let json_path = dir.join("tui.json");
-    let original = "{\n  // User preferences\n  \"theme\":\"system\",\n  \"plugin\":[\"other\",[\"./herdr-tui-session.js\",{\"enabled\":true}]]\n}\n";
+    let original = "{\n  // User preferences\n  \"theme\":\"system\",\n  \"plugin\":[\"other\",[\"./stockade-tui-session.js\",{\"enabled\":true}]]\n}\n";
     fs::write(&json_path, original).unwrap();
 
     for _ in 0..2 {
@@ -2674,7 +2674,7 @@ fn opencode_reuses_json_registration_in_symlinked_config_directory() {
     let jsonc_path = dir.join("tui.jsonc");
     fs::write(
         &jsonc_path,
-        r#"{"plugin":["./herdr-tui-session.js","another"]}"#,
+        r#"{"plugin":["./stockade-tui-session.js","another"]}"#,
     )
     .unwrap();
     assert_eq!(install_opencode().unwrap().tui_config_path, jsonc_path);
@@ -2685,7 +2685,7 @@ fn opencode_reuses_json_registration_in_symlinked_config_directory() {
     );
     let json = fs::read_to_string(&json_path).unwrap();
     assert!(json.contains("// User preferences"));
-    assert!(!json.contains("herdr-tui-session.js"));
+    assert!(!json.contains("stockade-tui-session.js"));
     assert!(json.contains("\"other\""));
     assert!(json.contains("\"system\""));
     assert_eq!(
@@ -2780,7 +2780,7 @@ fn opencode_hard_link_rejection_precedes_install_and_uninstall_asset_changes() {
     let plugin = dir.join("plugins").join(OPENCODE_PLUGIN_INSTALL_NAME);
     fs::write(&plugin, "previous integration").unwrap();
     let config = dir.join("cli.json");
-    let original = r#"{"plugins":["./herdr-opencode"],"theme":"system"}"#;
+    let original = r#"{"plugins":["./stockade-opencode"],"theme":"system"}"#;
     fs::write(&config, original).unwrap();
     let alias = base.join("linked-config");
     fs::hard_link(&config, &alias).unwrap();
@@ -2818,7 +2818,7 @@ fn opencode_json_config_validation_precedes_asset_changes() {
         .to_string()
         .contains("plugin list"));
     assert_eq!(fs::read_to_string(&plugin).unwrap(), "previous integration");
-    let original = r#"{"plugin":["./herdr-tui-session.js"]}"#;
+    let original = r#"{"plugin":["./stockade-tui-session.js"]}"#;
     fs::write(&config, original).unwrap();
     let alias = base.join("linked-config");
     fs::hard_link(&config, &alias).unwrap();
@@ -2850,7 +2850,7 @@ fn opencode_recovery_copy_blocks_retry_before_parsing_or_asset_changes() {
     fs::write(&plugin, "previous integration").unwrap();
     let config = dir.join("cli.json");
     let backup = dir.join("cli.json.herdr-backup");
-    let original = r#"{"plugins":["./herdr-opencode"],"theme":"system"}"#;
+    let original = r#"{"plugins":["./stockade-opencode"],"theme":"system"}"#;
     fs::write(&backup, original).unwrap();
     let target = crate::api::schema::IntegrationTarget::Opencode;
     for contents in [Some("{"), Some(original), None] {
@@ -3005,7 +3005,7 @@ fn uninstall_opencode_removes_plugins_when_tui_config_is_invalid() {
     let json_path = opencode_dir.join("tui.json");
     fs::write(
         &json_path,
-        r#"{"plugin":["./herdr-tui-session.js","other"]}"#,
+        r#"{"plugin":["./stockade-tui-session.js","other"]}"#,
     )
     .unwrap();
     std::env::set_var("HOME", &home);
@@ -3128,7 +3128,7 @@ fn install_hermes_writes_plugin_and_enables_it() {
     );
     assert_eq!(manifest, HERMES_PLUGIN_MANIFEST_ASSET);
     assert_eq!(init, HERMES_PLUGIN_INIT_ASSET);
-    assert!(config.contains("plugins:\n  enabled:\n    - herdr-agent-state"));
+    assert!(config.contains("plugins:\n  enabled:\n    - stockade-agent-state"));
 
     std::env::remove_var("HOME");
     let _ = fs::remove_dir_all(base);
@@ -3143,7 +3143,7 @@ fn install_hermes_is_idempotent_for_enabled_entry() {
     fs::create_dir_all(&hermes_dir).unwrap();
     fs::write(
         hermes_dir.join("config.yaml"),
-        "plugins:\n  enabled:\n    - herdr-agent-state\n",
+        "plugins:\n  enabled:\n    - stockade-agent-state\n",
     )
     .unwrap();
     std::env::set_var("HOME", &home);
@@ -3152,7 +3152,7 @@ fn install_hermes_is_idempotent_for_enabled_entry() {
     install_hermes().unwrap();
 
     let config = fs::read_to_string(hermes_dir.join("config.yaml")).unwrap();
-    assert_eq!(config.matches("herdr-agent-state").count(), 1);
+    assert_eq!(config.matches("stockade-agent-state").count(), 1);
 
     std::env::remove_var("HOME");
     let _ = fs::remove_dir_all(base);
@@ -3177,7 +3177,7 @@ fn install_hermes_preserves_flat_plugin_list() {
     let config = fs::read_to_string(hermes_dir.join("config.yaml")).unwrap();
     assert_eq!(
         config,
-        "plugins:\n  - herdr-agent-state\n  - platforms/discord\n"
+        "plugins:\n  - stockade-agent-state\n  - platforms/discord\n"
     );
 
     std::env::remove_var("HOME");
@@ -3203,7 +3203,7 @@ fn install_hermes_converts_flow_plugin_list_to_block_list() {
     let config = fs::read_to_string(hermes_dir.join("config.yaml")).unwrap();
     assert_eq!(
         config,
-        "plugins:\n  - herdr-agent-state\n  - platforms/discord\n"
+        "plugins:\n  - stockade-agent-state\n  - platforms/discord\n"
     );
 
     std::env::remove_var("HOME");
@@ -3215,7 +3215,7 @@ fn install_hermes_converts_inline_enabled_list_to_block_list() {
     let config = update_hermes_enabled_plugin("plugins:\n  enabled: [example-plugin]\n", true);
     assert_eq!(
         config,
-        "plugins:\n  enabled:\n    - herdr-agent-state\n    - example-plugin\n"
+        "plugins:\n  enabled:\n    - stockade-agent-state\n    - example-plugin\n"
     );
 }
 
@@ -3225,7 +3225,7 @@ fn install_hermes_preserves_indentless_enabled_list() {
     let actual = update_hermes_enabled_plugin(input, true);
     assert_eq!(
         actual,
-        "plugins:\n  enabled:\n  - herdr-agent-state\n  - example-plugin\n  disabled:\n  - other-plugin\n",
+        "plugins:\n  enabled:\n  - stockade-agent-state\n  - example-plugin\n  disabled:\n  - other-plugin\n",
         "new plugin must share the existing sequence indentation"
     );
 }
@@ -3238,10 +3238,10 @@ fn hermes_block_sequences_preserve_indentation_comments_and_siblings() {
             let item_padding = " ".repeat(item_indent);
             let header = format!("plugins:\n{key_padding}enabled: # selected plugins\n");
             let tail = format!(
-                "{item_padding}# existing plugin\n{item_padding}- 'example-plugin' # keep\n\n{key_padding}disabled:\n{key_padding}- herdr-agent-state\nmodel: example"
+                "{item_padding}# existing plugin\n{item_padding}- 'example-plugin' # keep\n\n{key_padding}disabled:\n{key_padding}- stockade-agent-state\nmodel: example"
             );
             let input = format!("{header}{tail}");
-            let expected = format!("{header}{item_padding}- herdr-agent-state\n{tail}");
+            let expected = format!("{header}{item_padding}- stockade-agent-state\n{tail}");
             let installed = update_hermes_enabled_plugin(&input, true);
             assert_eq!(installed, expected);
             assert_eq!(update_hermes_enabled_plugin(&installed, true), installed);
@@ -3255,7 +3255,7 @@ fn hermes_block_sequences_preserve_indentation_comments_and_siblings() {
             "plugins: # selected\n# keep comment\n{padding}- other-plugin\nmodel: example\n"
         );
         let installed = update_hermes_enabled_plugin(&input, true);
-        assert_eq!(installed, format!("plugins: # selected\n{padding}- herdr-agent-state\n# keep comment\n{padding}- other-plugin\nmodel: example\n"));
+        assert_eq!(installed, format!("plugins: # selected\n{padding}- stockade-agent-state\n# keep comment\n{padding}- other-plugin\nmodel: example\n"));
         assert_eq!(update_hermes_enabled_plugin(&installed, true), installed);
         assert_eq!(update_hermes_enabled_plugin(&installed, false), input);
     }
@@ -3264,15 +3264,15 @@ fn hermes_block_sequences_preserve_indentation_comments_and_siblings() {
 #[test]
 fn hermes_sequence_membership_is_scoped_to_direct_enabled_items() {
     for input in [
-        "plugins:\n  disabled:\n  - herdr-agent-state\n  enabled:\n  - other\n",
-        "plugins:\n  enabled:\n    - options:\n        - herdr-agent-state\n",
+        "plugins:\n  disabled:\n  - stockade-agent-state\n  enabled:\n  - other\n",
+        "plugins:\n  enabled:\n    - options:\n        - stockade-agent-state\n",
     ] {
         let expected = input.replacen(
             "  enabled:\n",
             if input.contains("options:") {
-                "  enabled:\n    - herdr-agent-state\n"
+                "  enabled:\n    - stockade-agent-state\n"
             } else {
-                "  enabled:\n  - herdr-agent-state\n"
+                "  enabled:\n  - stockade-agent-state\n"
             },
             1,
         );
@@ -3285,14 +3285,14 @@ fn hermes_sequence_membership_is_scoped_to_direct_enabled_items() {
 
 #[test]
 fn install_hermes_does_not_treat_disabled_as_a_flat_plugin_list() {
-    let input = "plugins:\n    disabled:\n    - herdr-agent-state\nmodel: example\n";
+    let input = "plugins:\n    disabled:\n    - stockade-agent-state\nmodel: example\n";
     let installed = update_hermes_enabled_plugin(input, true);
-    assert_eq!(installed, "plugins:\n    enabled:\n      - herdr-agent-state\n    disabled:\n    - herdr-agent-state\nmodel: example\n");
+    assert_eq!(installed, "plugins:\n    enabled:\n      - stockade-agent-state\n    disabled:\n    - stockade-agent-state\nmodel: example\n");
     assert_eq!(update_hermes_enabled_plugin(&installed, true), installed);
     let uninstalled = update_hermes_enabled_plugin(&installed, false);
     assert_eq!(
         uninstalled,
-        "plugins:\n    enabled: []\n    disabled:\n    - herdr-agent-state\nmodel: example\n"
+        "plugins:\n    enabled: []\n    disabled:\n    - stockade-agent-state\nmodel: example\n"
     );
     assert_eq!(
         update_hermes_enabled_plugin(&uninstalled, false),
@@ -3303,9 +3303,9 @@ fn install_hermes_does_not_treat_disabled_as_a_flat_plugin_list() {
 #[test]
 fn uninstall_hermes_keeps_empty_sequences_and_removes_duplicate_direct_items() {
     for (input, expected) in [
-        ("plugins:\n  enabled: # keep\n  - 'herdr-agent-state'\n  - herdr-agent-state # duplicate\n  disabled: []\n", "plugins:\n  enabled: [] # keep\n  disabled: []\n"),
-        ("plugins: # keep\n- herdr-agent-state\n", "plugins: [] # keep\n"),
-        ("plugins:\n    enabled: [herdr-agent-state, herdr-agent-state] # keep\n", "plugins:\n    enabled: [] # keep\n"),
+        ("plugins:\n  enabled: # keep\n  - 'stockade-agent-state'\n  - stockade-agent-state # duplicate\n  disabled: []\n", "plugins:\n  enabled: [] # keep\n  disabled: []\n"),
+        ("plugins: # keep\n- stockade-agent-state\n", "plugins: [] # keep\n"),
+        ("plugins:\n    enabled: [stockade-agent-state, stockade-agent-state] # keep\n", "plugins:\n    enabled: [] # keep\n"),
     ] {
         let uninstalled = update_hermes_enabled_plugin(input, false);
         assert_eq!(uninstalled, expected);
@@ -3324,7 +3324,7 @@ fn uninstall_hermes_preserves_bare_sequence_items() {
         for indicator in ["-", "-   ", "- # keep"] {
             let remaining = format!("{indent}{indicator}\n{indent}  other-plugin\n");
             for plugin_first in [true, false] {
-                let plugin = format!("{indent}- herdr-agent-state\n");
+                let plugin = format!("{indent}- stockade-agent-state\n");
                 let input = if plugin_first {
                     format!("{header}{plugin}{remaining}model: example\n")
                 } else {
@@ -3379,15 +3379,16 @@ fn uninstall_hermes_preserves_empty_sequence_node_properties() {
             ("plugins:\n  enabled:", "    ", "  disabled: *selected\n"),
         ] {
             let input =
-                format!("{header} {properties} # keep\n{indent}- herdr-agent-state\n{alias}");
+                format!("{header} {properties} # keep\n{indent}- stockade-agent-state\n{alias}");
             let expected = format!("{header} {properties} [] # keep\n{alias}");
             let uninstalled = update_hermes_enabled_plugin(&input, false);
             assert_eq!(uninstalled, expected);
             assert_eq!(update_hermes_enabled_plugin(&uninstalled, false), expected);
             assert_eq!(update_hermes_enabled_plugin(&uninstalled, true), input);
 
-            let flow =
-                format!("{header} {properties} [herdr-agent-state, other-plugin] # keep\n{alias}");
+            let flow = format!(
+                "{header} {properties} [stockade-agent-state, other-plugin] # keep\n{alias}"
+            );
             assert_eq!(
                 update_hermes_enabled_plugin(&flow, false),
                 format!("{header} {properties} # keep\n{indent}- other-plugin\n{alias}")
@@ -3406,9 +3407,9 @@ fn hermes_bare_plugin_items_use_the_continued_scalar() {
     ] {
         for indicator in ["-", "-   ", "- # plugin"] {
             for value in [
-                "herdr-agent-state",
-                "'herdr-agent-state'",
-                "\"herdr-agent-state\" # installed",
+                "stockade-agent-state",
+                "'stockade-agent-state'",
+                "\"stockade-agent-state\" # installed",
             ] {
                 let plugin = format!("{indent}{indicator}\n{indent}  {value}\n");
                 let other = format!("{indent}-\n{indent}  other-plugin\n");
@@ -3427,7 +3428,7 @@ fn hermes_bare_plugin_items_use_the_continued_scalar() {
             }
         }
     }
-    let input = "plugins:\n  enabled:\n  - # plugin\n    # keep comment\n\n    herdr-agent-state\n  - herdr-agent-state # duplicate\n  # keep trailing comment\n  disabled: []\n";
+    let input = "plugins:\n  enabled:\n  - # plugin\n    # keep comment\n\n    stockade-agent-state\n  - stockade-agent-state # duplicate\n  # keep trailing comment\n  disabled: []\n";
     assert_eq!(
         update_hermes_enabled_plugin(input, false),
         "plugins:\n  enabled: []\n    # keep comment\n\n  # keep trailing comment\n  disabled: []\n"
@@ -3437,16 +3438,16 @@ fn hermes_bare_plugin_items_use_the_continued_scalar() {
 #[test]
 fn hermes_does_not_match_scalar_prefixes_or_nested_continuations() {
     for item in [
-        "  - herdr-agent-state\n    other\n",
-        "  -\n    herdr-agent-state\n    other\n",
-        "  -\n    - herdr-agent-state\n",
+        "  - stockade-agent-state\n    other\n",
+        "  -\n    stockade-agent-state\n    other\n",
+        "  -\n    - stockade-agent-state\n",
     ] {
         let input = format!("plugins:\n  enabled:\n{item}  disabled: []\n");
         assert_eq!(update_hermes_enabled_plugin(&input, false), input);
         let installed = update_hermes_enabled_plugin(&input, true);
         assert_eq!(
             installed,
-            format!("plugins:\n  enabled:\n  - herdr-agent-state\n{item}  disabled: []\n")
+            format!("plugins:\n  enabled:\n  - stockade-agent-state\n{item}  disabled: []\n")
         );
         assert_eq!(update_hermes_enabled_plugin(&installed, false), input);
     }
@@ -3455,8 +3456,8 @@ fn hermes_does_not_match_scalar_prefixes_or_nested_continuations() {
 #[test]
 fn hermes_flow_sequence_edits_keep_following_comments() {
     for (input, expected) in [
-        ("plugins: [other] # selected\n# keep following comment\nmodel: example\n", "plugins: # selected\n  - herdr-agent-state\n  - other\n# keep following comment\nmodel: example\n"),
-        ("plugins:\n    enabled: [other] # selected\n    # keep following comment\n    disabled: []\n", "plugins:\n    enabled: # selected\n      - herdr-agent-state\n      - other\n    # keep following comment\n    disabled: []\n"),
+        ("plugins: [other] # selected\n# keep following comment\nmodel: example\n", "plugins: # selected\n  - stockade-agent-state\n  - other\n# keep following comment\nmodel: example\n"),
+        ("plugins:\n    enabled: [other] # selected\n    # keep following comment\n    disabled: []\n", "plugins:\n    enabled: # selected\n      - stockade-agent-state\n      - other\n    # keep following comment\n    disabled: []\n"),
     ] {
         assert_eq!(update_hermes_enabled_plugin(input, true), expected);
         assert_eq!(update_hermes_enabled_plugin(expected, true), expected);
@@ -3475,7 +3476,7 @@ fn hermes_install_and_uninstall_are_idempotent_with_indentless_config() {
 
     let installed = install_hermes().unwrap();
     let first = fs::read_to_string(&config_path).unwrap();
-    assert_eq!(first, "plugins:\n  enabled:\n  - herdr-agent-state\n  - example-plugin\n  disabled:\n  - other-plugin\n");
+    assert_eq!(first, "plugins:\n  enabled:\n  - stockade-agent-state\n  - example-plugin\n  disabled:\n  - other-plugin\n");
     assert!(installed
         .plugin_dir
         .join(HERMES_PLUGIN_INIT_INSTALL_NAME)
@@ -3502,7 +3503,7 @@ fn install_hermes_preserves_quoted_inline_enabled_items() {
         update_hermes_enabled_plugin("plugins:\n  enabled: [\"null\", 'foo: bar']\n", true);
     assert_eq!(
         config,
-        "plugins:\n  enabled:\n    - herdr-agent-state\n    - \"null\"\n    - 'foo: bar'\n"
+        "plugins:\n  enabled:\n    - stockade-agent-state\n    - \"null\"\n    - 'foo: bar'\n"
     );
 }
 
@@ -3514,7 +3515,7 @@ fn install_hermes_preserves_inline_enabled_comment() {
     );
     assert_eq!(
         config,
-        "plugins:\n  enabled: # managed locally\n    - herdr-agent-state\n    - example-plugin\n"
+        "plugins:\n  enabled: # managed locally\n    - stockade-agent-state\n    - example-plugin\n"
     );
 }
 
@@ -3524,19 +3525,19 @@ fn install_hermes_preserves_inline_plugins_comment() {
         update_hermes_enabled_plugin("plugins: [platforms/discord] # managed locally\n", true);
     assert_eq!(
         config,
-        "plugins: # managed locally\n  - herdr-agent-state\n  - platforms/discord\n"
+        "plugins: # managed locally\n  - stockade-agent-state\n  - platforms/discord\n"
     );
 }
 
 #[test]
 fn install_hermes_is_idempotent_for_inline_enabled_list_entry() {
     let config = update_hermes_enabled_plugin(
-        "plugins:\n  enabled: [herdr-agent-state, example-plugin]\n",
+        "plugins:\n  enabled: [stockade-agent-state, example-plugin]\n",
         true,
     );
     assert_eq!(
         config,
-        "plugins:\n  enabled: [herdr-agent-state, example-plugin]\n"
+        "plugins:\n  enabled: [stockade-agent-state, example-plugin]\n"
     );
 }
 
@@ -3549,7 +3550,7 @@ fn install_hermes_is_idempotent_for_quoted_flat_plugin_entry() {
     fs::create_dir_all(&hermes_dir).unwrap();
     fs::write(
         hermes_dir.join("config.yaml"),
-        "plugins:\n  - \"herdr-agent-state\" # installed by herdr\n",
+        "plugins:\n  - \"stockade-agent-state\" # installed by herdr\n",
     )
     .unwrap();
     std::env::set_var("HOME", &home);
@@ -3559,7 +3560,7 @@ fn install_hermes_is_idempotent_for_quoted_flat_plugin_entry() {
     let config = fs::read_to_string(hermes_dir.join("config.yaml")).unwrap();
     assert_eq!(
         config,
-        "plugins:\n  - \"herdr-agent-state\" # installed by herdr\n"
+        "plugins:\n  - \"stockade-agent-state\" # installed by herdr\n"
     );
 
     std::env::remove_var("HOME");
@@ -3581,7 +3582,7 @@ fn uninstall_hermes_removes_plugin_and_enabled_entry() {
     .unwrap();
     fs::write(
         hermes_dir.join("config.yaml"),
-        "plugins:\n  enabled:\n    - other-plugin\n    - herdr-agent-state\n",
+        "plugins:\n  enabled:\n    - other-plugin\n    - stockade-agent-state\n",
     )
     .unwrap();
     std::env::set_var("HOME", &home);
@@ -3593,7 +3594,7 @@ fn uninstall_hermes_removes_plugin_and_enabled_entry() {
     assert!(result.updated_config);
     assert!(!plugin_dir.exists());
     assert!(config.contains("    - other-plugin"));
-    assert!(!config.contains("herdr-agent-state"));
+    assert!(!config.contains("stockade-agent-state"));
 
     std::env::remove_var("HOME");
     let _ = fs::remove_dir_all(base);
@@ -3614,7 +3615,7 @@ fn uninstall_hermes_preserves_flat_plugin_list() {
     .unwrap();
     fs::write(
         hermes_dir.join("config.yaml"),
-        "plugins:\n  - other-plugin\n  - herdr-agent-state\n",
+        "plugins:\n  - other-plugin\n  - stockade-agent-state\n",
     )
     .unwrap();
     std::env::set_var("HOME", &home);
@@ -3645,7 +3646,7 @@ fn uninstall_hermes_removes_flow_plugin_list_entry() {
     .unwrap();
     fs::write(
         hermes_dir.join("config.yaml"),
-        "plugins: [other-plugin, herdr-agent-state]\n",
+        "plugins: [other-plugin, stockade-agent-state]\n",
     )
     .unwrap();
     std::env::set_var("HOME", &home);
@@ -3664,7 +3665,7 @@ fn uninstall_hermes_removes_flow_plugin_list_entry() {
 #[test]
 fn uninstall_hermes_removes_inline_enabled_list_entry() {
     let config = update_hermes_enabled_plugin(
-        "plugins:\n  enabled: [example-plugin, herdr-agent-state]\n",
+        "plugins:\n  enabled: [example-plugin, stockade-agent-state]\n",
         false,
     );
     assert_eq!(config, "plugins:\n  enabled:\n    - example-plugin\n");
@@ -3673,7 +3674,7 @@ fn uninstall_hermes_removes_inline_enabled_list_entry() {
 #[test]
 fn uninstall_hermes_preserves_quoted_inline_enabled_items() {
     let config = update_hermes_enabled_plugin(
-        "plugins:\n  enabled: ['foo: bar', herdr-agent-state]\n",
+        "plugins:\n  enabled: ['foo: bar', stockade-agent-state]\n",
         false,
     );
     assert_eq!(config, "plugins:\n  enabled:\n    - 'foo: bar'\n");
@@ -3681,7 +3682,8 @@ fn uninstall_hermes_preserves_quoted_inline_enabled_items() {
 
 #[test]
 fn uninstall_hermes_converts_single_inline_enabled_entry_to_empty_list() {
-    let config = update_hermes_enabled_plugin("plugins:\n  enabled: [herdr-agent-state]\n", false);
+    let config =
+        update_hermes_enabled_plugin("plugins:\n  enabled: [stockade-agent-state]\n", false);
     assert_eq!(config, "plugins:\n  enabled: []\n");
 }
 
@@ -3700,7 +3702,7 @@ fn uninstall_hermes_removes_commented_flat_plugin_entry() {
     .unwrap();
     fs::write(
         hermes_dir.join("config.yaml"),
-        "plugins:\n  - other-plugin\n  - herdr-agent-state # installed by herdr\n",
+        "plugins:\n  - other-plugin\n  - stockade-agent-state # installed by herdr\n",
     )
     .unwrap();
     std::env::set_var("HOME", &home);
@@ -4659,7 +4661,7 @@ fn install_grok_writes_hook_and_config() {
     #[cfg(not(windows))]
     {
         assert!(command.starts_with("sh "));
-        assert!(command.contains("herdr-agent-state.sh"));
+        assert!(command.contains("stockade-agent-state.sh"));
         assert!(command.ends_with(" session"));
     }
 
