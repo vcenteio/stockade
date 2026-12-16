@@ -321,3 +321,62 @@ fn plugin_processes_get_upstream_names_alongside_stockade_names() {
 
     let _ = harness.stockade(&["server", "stop"]).output();
 }
+
+#[test]
+fn integration_install_and_uninstall_leave_herdr_hooks_alone() {
+    // Agents' config dirs are shared with an installed herdr. stockade must use its
+    // own hook file and its own settings entries, so installing or uninstalling
+    // never overwrites or removes herdr's.
+    let harness = Harness::new();
+    let home = harness.base.join("home");
+    let hooks_dir = home.join(".claude/hooks");
+    fs::create_dir_all(&hooks_dir).unwrap();
+
+    let herdr_hook = hooks_dir.join("herdr-agent-state.sh");
+    let herdr_script = "#!/bin/sh\n# stand-in for herdr's own hook\n";
+    fs::write(&herdr_hook, herdr_script).unwrap();
+    let settings_path = home.join(".claude/settings.json");
+    fs::write(
+        &settings_path,
+        format!(
+            r#"{{"hooks":{{"SessionStart":[{{"matcher":"startup","hooks":[{{"type":"command","command":"'{}' session"}}]}}]}}}}"#,
+            herdr_hook.display()
+        ),
+    )
+    .unwrap();
+
+    let run = |action: &str| {
+        let output = harness
+            .stockade(&["integration", action, "claude"])
+            .env("HOME", &home)
+            .env_remove("CLAUDE_CONFIG_DIR")
+            .output()
+            .expect("run stockade integration");
+        assert!(
+            output.status.success(),
+            "integration {action} failed: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+    };
+    let settings = || fs::read_to_string(&settings_path).unwrap();
+
+    run("install");
+    assert!(hooks_dir.join("stockade-agent-state.sh").is_file());
+    assert_eq!(fs::read_to_string(&herdr_hook).unwrap(), herdr_script);
+    let installed = settings();
+    assert!(installed.contains("herdr-agent-state.sh"), "{installed}");
+    assert!(installed.contains("stockade-agent-state.sh"), "{installed}");
+
+    run("uninstall");
+    assert!(!hooks_dir.join("stockade-agent-state.sh").exists());
+    assert_eq!(fs::read_to_string(&herdr_hook).unwrap(), herdr_script);
+    let uninstalled = settings();
+    assert!(
+        uninstalled.contains("herdr-agent-state.sh"),
+        "{uninstalled}"
+    );
+    assert!(
+        !uninstalled.contains("stockade-agent-state.sh"),
+        "{uninstalled}"
+    );
+}
