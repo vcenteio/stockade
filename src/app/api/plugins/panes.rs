@@ -278,6 +278,7 @@ impl App {
                 current_exe.display().to_string(),
             ));
         }
+        crate::herdr_compat::add_herdr_aliases(&mut env);
         Ok(env)
     }
 
@@ -356,6 +357,9 @@ impl App {
 }
 
 fn plugin_pane_protected_env_key(key: &str) -> bool {
+    if crate::herdr_compat::is_alias_key(key) {
+        return true;
+    }
     matches!(
         key,
         crate::api::SOCKET_PATH_ENV_VAR

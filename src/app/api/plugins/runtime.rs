@@ -79,6 +79,7 @@ impl App {
                 link_handler_id.clone(),
             ));
         }
+        crate::herdr_compat::add_herdr_aliases(&mut env);
         if self.state.plugin_commands_in_flight >= MAX_PLUGIN_COMMANDS_IN_FLIGHT {
             let message = format!(
                 "maximum concurrent plugin commands reached ({MAX_PLUGIN_COMMANDS_IN_FLIGHT})"

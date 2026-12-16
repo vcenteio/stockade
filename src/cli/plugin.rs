@@ -1264,7 +1264,10 @@ fn scrub_herdr_runtime_env(command: &mut Command) {
         "STOCKADE_WORKSPACE_ID",
         "STOCKADE_TAB_ID",
         "STOCKADE_PANE_ID",
-    ] {
+    ]
+    .into_iter()
+    .chain(crate::herdr_compat::alias_keys())
+    {
         command.env_remove(key);
     }
     for (key, _) in std::env::vars_os() {
