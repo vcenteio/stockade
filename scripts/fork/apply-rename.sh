@@ -171,7 +171,7 @@ ENV_TARGETS=(src tests scripts/release_perf_case.sh scripts/smoke_live_handoff_s
 UPPER_BIN="$(printf '%s' "$FORK_BIN" | tr '[:lower:]' '[:upper:]')"
 
 if [ "$check_only" = 1 ]; then
-  if grep -rIqwE --exclude=fork_isolation.rs "HERDR_(${ENV_FAMILY})" "${ENV_TARGETS[@]}"; then
+  if grep -rIqwE --exclude=fork_isolation.rs --exclude=herdr_compat.rs "HERDR_(${ENV_FAMILY})" "${ENV_TARGETS[@]}"; then
     echo "pending: HERDR_* identity environment variables"
     pending=1
   fi
@@ -186,9 +186,10 @@ for target in targets:
     path = pathlib.Path(target)
     files += sorted(path.rglob("*")) if path.is_dir() else [path]
 for path in files:
-    # fork_isolation.rs keeps the upstream names on purpose: it simulates a herdr
-    # pane and asserts that those names have no effect.
-    if not path.is_file() or path.name == "fork_isolation.rs":
+    # Fork-only files that keep the upstream names on purpose:
+    #   fork_isolation.rs  simulates a herdr pane and asserts the names are inert
+    #   herdr_compat.rs    re-exports the upstream names to plugin processes
+    if not path.is_file() or path.name in ("fork_isolation.rs", "herdr_compat.rs"):
         continue
     try:
         text = path.read_text(encoding="utf-8")
