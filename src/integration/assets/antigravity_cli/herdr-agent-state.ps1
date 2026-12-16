@@ -17,8 +17,8 @@ function Exit-Hook {
 }
 
 if ($Action -ne "session") { Exit-Hook }
-if ($env:HERDR_ENV -ne "1") { Exit-Hook }
-if ([string]::IsNullOrWhiteSpace($env:HERDR_PANE_ID)) { Exit-Hook }
+if ($env:STOCKADE_ENV -ne "1") { Exit-Hook }
+if ([string]::IsNullOrWhiteSpace($env:STOCKADE_PANE_ID)) { Exit-Hook }
 
 # Read hook input as raw bytes so UTF-8 payloads decode correctly even when the
 # console input code page is not UTF-8 (for example CP949 on Korean Windows).
@@ -36,12 +36,12 @@ $conversationId = if ($payload.conversationId -is [string]) { $payload.conversat
 if ([string]::IsNullOrWhiteSpace($conversationId)) { Exit-Hook }
 
 $seq = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
-$herdr = if ([string]::IsNullOrWhiteSpace($env:HERDR_BIN_PATH)) { "herdr" } else { $env:HERDR_BIN_PATH }
+$herdr = if ([string]::IsNullOrWhiteSpace($env:STOCKADE_BIN_PATH)) { "herdr" } else { $env:STOCKADE_BIN_PATH }
 try {
     $sessionArgs = @(
         "pane",
         "report-agent-session",
-        $env:HERDR_PANE_ID,
+        $env:STOCKADE_PANE_ID,
         "--source",
         "herdr:antigravity_cli",
         "--agent",

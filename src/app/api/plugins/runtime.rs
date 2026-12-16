@@ -42,13 +42,13 @@ impl App {
                 crate::api::SOCKET_PATH_ENV_VAR.to_string(),
                 crate::api::socket_path().display().to_string(),
             ),
-            ("HERDR_ENV".to_string(), "1".to_string()),
+            ("STOCKADE_ENV".to_string(), "1".to_string()),
             ("HERDR_PLUGIN_ID".to_string(), plugin.plugin_id.clone()),
             ("HERDR_PLUGIN_CONTEXT_JSON".to_string(), context_json),
         ]);
         if let Ok(current_exe) = crate::platform::launch_executable() {
             env.push((
-                "HERDR_BIN_PATH".to_string(),
+                "STOCKADE_BIN_PATH".to_string(),
                 current_exe.display().to_string(),
             ));
         }
@@ -62,13 +62,13 @@ impl App {
             env.push(("HERDR_PLUGIN_EVENT_JSON".to_string(), event_json));
         }
         if let Some(workspace_id) = context.workspace_id.as_ref() {
-            env.push(("HERDR_WORKSPACE_ID".to_string(), workspace_id.clone()));
+            env.push(("STOCKADE_WORKSPACE_ID".to_string(), workspace_id.clone()));
         }
         if let Some(tab_id) = context.tab_id.as_ref() {
-            env.push(("HERDR_TAB_ID".to_string(), tab_id.clone()));
+            env.push(("STOCKADE_TAB_ID".to_string(), tab_id.clone()));
         }
         if let Some(pane_id) = context.focused_pane_id.as_ref() {
-            env.push(("HERDR_PANE_ID".to_string(), pane_id.clone()));
+            env.push(("STOCKADE_PANE_ID".to_string(), pane_id.clone()));
         }
         if let Some(clicked_url) = context.clicked_url.as_ref() {
             env.push(("HERDR_PLUGIN_CLICKED_URL".to_string(), clicked_url.clone()));

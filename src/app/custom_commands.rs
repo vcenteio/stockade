@@ -248,7 +248,7 @@ impl App {
         )];
         if let Ok(current_exe) = std::env::current_exe() {
             env.push((
-                "HERDR_BIN_PATH".to_string(),
+                "STOCKADE_BIN_PATH".to_string(),
                 current_exe.display().to_string(),
             ));
         }

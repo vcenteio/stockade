@@ -147,10 +147,10 @@ fn server_integrity_requires_startup_consent_on_both_endpoints() {
             .stdout(Stdio::null())
             .creation_flags(CREATE_NO_WINDOW);
         for name in [
-            "HERDR_SOCKET_PATH",
-            "HERDR_CLIENT_SOCKET_PATH",
+            "STOCKADE_SOCKET_PATH",
+            "STOCKADE_CLIENT_SOCKET_PATH",
             "HERDR_CONFIG_PATH",
-            "HERDR_SESSION",
+            "STOCKADE_SESSION",
             "HERDR_WORKSPACE",
             "HERDR_TAB",
             "HERDR_PANE",

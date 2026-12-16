@@ -35,9 +35,9 @@ run_herdr() {
   socket="$(api_socket "$session")"
   assert_smoke_socket "$socket"
   mkdir -p "$(dirname "$socket")" "$RUNTIME_DIR" "$STATE_DIR"
-  env -u HERDR_SOCKET_PATH \
-    -u HERDR_CLIENT_SOCKET_PATH \
-    -u HERDR_SESSION \
+  env -u STOCKADE_SOCKET_PATH \
+    -u STOCKADE_CLIENT_SOCKET_PATH \
+    -u STOCKADE_SESSION \
     XDG_CONFIG_HOME="$CONFIG_HOME" \
     XDG_RUNTIME_DIR="$RUNTIME_DIR" \
     XDG_STATE_HOME="$STATE_DIR" \

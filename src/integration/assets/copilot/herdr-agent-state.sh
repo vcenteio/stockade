@@ -11,9 +11,9 @@ hook_input_file="$(mktemp "${TMPDIR:-/tmp}/herdr-copilot-hook.XXXXXX")" || exit 
 trap 'rm -f "$hook_input_file"' EXIT HUP INT TERM
 cat >"$hook_input_file" 2>/dev/null || true
 
-[ "${HERDR_ENV:-}" = "1" ] || exit 0
-[ -n "${HERDR_SOCKET_PATH:-}" ] || exit 0
-[ -n "${HERDR_PANE_ID:-}" ] || exit 0
+[ "${STOCKADE_ENV:-}" = "1" ] || exit 0
+[ -n "${STOCKADE_SOCKET_PATH:-}" ] || exit 0
+[ -n "${STOCKADE_PANE_ID:-}" ] || exit 0
 command -v python3 >/dev/null 2>&1 || exit 0
 
 HERDR_HOOK_INPUT_FILE="$hook_input_file" python3 - <<'PY'
@@ -24,8 +24,8 @@ import socket
 import time
 
 source = "herdr:copilot"
-pane_id = os.environ.get("HERDR_PANE_ID")
-socket_path = os.environ.get("HERDR_SOCKET_PATH")
+pane_id = os.environ.get("STOCKADE_PANE_ID")
+socket_path = os.environ.get("STOCKADE_SOCKET_PATH")
 hook_input_file = os.environ.get("HERDR_HOOK_INPUT_FILE")
 
 if not pane_id or not socket_path:

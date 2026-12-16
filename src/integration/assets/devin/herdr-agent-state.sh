@@ -17,9 +17,9 @@ case "$action" in
   *) exit 0 ;;
 esac
 
-[ "${HERDR_ENV:-}" = "1" ] || exit 0
-[ -n "${HERDR_SOCKET_PATH:-}" ] || exit 0
-[ -n "${HERDR_PANE_ID:-}" ] || exit 0
+[ "${STOCKADE_ENV:-}" = "1" ] || exit 0
+[ -n "${STOCKADE_SOCKET_PATH:-}" ] || exit 0
+[ -n "${STOCKADE_PANE_ID:-}" ] || exit 0
 command -v python3 >/dev/null 2>&1 || exit 0
 
 HERDR_HOOK_INPUT_FILE="$hook_input_file" python3 - <<'PY'
@@ -134,8 +134,8 @@ def resolve_session_id(project_dir: str, hook_input: dict) -> str | None:
     return None
 
 
-pane_id = os.environ.get("HERDR_PANE_ID")
-socket_path = os.environ.get("HERDR_SOCKET_PATH")
+pane_id = os.environ.get("STOCKADE_PANE_ID")
+socket_path = os.environ.get("STOCKADE_SOCKET_PATH")
 project_dir = os.environ.get("DEVIN_PROJECT_DIR") or os.getcwd()
 hook_input = load_hook_input(os.environ.get("HERDR_HOOK_INPUT_FILE"))
 

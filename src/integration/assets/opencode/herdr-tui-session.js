@@ -11,8 +11,8 @@ const ROUTE_POLL_INTERVAL_MS = 100;
 const SELECTION_RETRY_DELAYS_MS = [100, 400, 1_000];
 
 function requestOnce(sessionID, state, seq, isCurrent = () => true) {
-  const paneId = process.env.HERDR_PANE_ID;
-  const socketPath = process.env.HERDR_SOCKET_PATH;
+  const paneId = process.env.STOCKADE_PANE_ID;
+  const socketPath = process.env.STOCKADE_SOCKET_PATH;
   if (!paneId || !socketPath) {
     return Promise.resolve(true);
   }
@@ -71,7 +71,7 @@ export default {
 };
 
 async function tui(api) {
-  if (process.env.HERDR_ENV !== "1" || !process.env.HERDR_SOCKET_PATH || !process.env.HERDR_PANE_ID) return;
+  if (process.env.STOCKADE_ENV !== "1" || !process.env.STOCKADE_SOCKET_PATH || !process.env.STOCKADE_PANE_ID) return;
 
   let disposed = false;
   let context;
@@ -404,7 +404,7 @@ async function tui(api) {
 }
 
 function setup(api) {
-  if (process.env.HERDR_ENV !== "1" || !process.env.HERDR_SOCKET_PATH || !process.env.HERDR_PANE_ID) return;
+  if (process.env.STOCKADE_ENV !== "1" || !process.env.STOCKADE_SOCKET_PATH || !process.env.STOCKADE_PANE_ID) return;
 
   let disposed = false;
   let selected;

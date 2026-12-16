@@ -8,10 +8,10 @@ const originalPlatform = process.platform;
 const originalArgv = process.argv;
 const originalCreateConnection = net.createConnection;
 const originalEnvironment = {
-  HERDR_ENV: process.env.HERDR_ENV,
+  STOCKADE_ENV: process.env.STOCKADE_ENV,
   HERDR_OMP_IDLE_DEBOUNCE_MS: process.env.HERDR_OMP_IDLE_DEBOUNCE_MS,
-  HERDR_PANE_ID: process.env.HERDR_PANE_ID,
-  HERDR_SOCKET_PATH: process.env.HERDR_SOCKET_PATH,
+  STOCKADE_PANE_ID: process.env.STOCKADE_PANE_ID,
+  STOCKADE_SOCKET_PATH: process.env.STOCKADE_SOCKET_PATH,
   OMPCODE: process.env.OMPCODE,
 };
 
@@ -90,9 +90,9 @@ function createExtensionHarness() {
 function configureIntegrationEnvironment(recordingSocketPath: string) {
   // Tests may run inside an OMP shell; nested-session cases opt in explicitly.
   delete process.env.OMPCODE;
-  process.env.HERDR_ENV = "1";
-  process.env.HERDR_SOCKET_PATH = recordingSocketPath;
-  process.env.HERDR_PANE_ID = "test:p1";
+  process.env.STOCKADE_ENV = "1";
+  process.env.STOCKADE_SOCKET_PATH = recordingSocketPath;
+  process.env.STOCKADE_PANE_ID = "test:p1";
 }
 
 function captureConnectionEndpoint() {
@@ -154,9 +154,9 @@ for (const socketPlugin of socketPlugins) {
 }
 
 test("OpenCode stays disabled without the Herdr socket environment", async () => {
-  process.env.HERDR_ENV = "1";
-  process.env.HERDR_PANE_ID = "test:p1";
-  delete process.env.HERDR_SOCKET_PATH;
+  process.env.STOCKADE_ENV = "1";
+  process.env.STOCKADE_PANE_ID = "test:p1";
+  delete process.env.STOCKADE_SOCKET_PATH;
 
   const { HerdrAgentStatePlugin } = await importFresh("./opencode/herdr-agent-state.js");
 

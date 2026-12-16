@@ -41,8 +41,8 @@ function stateFromSessionStatus(status) {
 }
 
 function request(method, params) {
-  const paneId = process.env.HERDR_PANE_ID;
-  const socketPath = process.env.HERDR_SOCKET_PATH;
+  const paneId = process.env.STOCKADE_PANE_ID;
+  const socketPath = process.env.STOCKADE_SOCKET_PATH;
 
   if (!paneId || !socketPath) {
     return Promise.resolve();
@@ -104,9 +104,9 @@ function reportState(state, sessionID) {
 
 export const HerdrAgentStatePlugin = async () => {
   if (
-    process.env.HERDR_ENV !== "1" ||
-    !process.env.HERDR_SOCKET_PATH ||
-    !process.env.HERDR_PANE_ID
+    process.env.STOCKADE_ENV !== "1" ||
+    !process.env.STOCKADE_SOCKET_PATH ||
+    !process.env.STOCKADE_PANE_ID
   ) {
     return {};
   }

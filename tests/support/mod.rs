@@ -28,7 +28,7 @@ const CLIENT_MESSAGE_ENDPOINT_CONTROL: u32 = 20;
 
 pub fn isolate_herdr_test_process(command: &mut CommandBuilder) {
     command.env_remove("HERDR_STARTUP_CWD");
-    command.env_remove("HERDR_SESSION");
+    command.env_remove("STOCKADE_SESSION");
 }
 
 pub fn register_spawned_herdr_pid(pid: Option<u32>) {
@@ -752,7 +752,7 @@ fn process_runtime_dir(pid: u32) -> std::io::Result<Option<PathBuf>> {
             return Ok(Some(PathBuf::from(value)));
         }
 
-        if let Some(value) = kv.strip_prefix("HERDR_SOCKET_PATH=") {
+        if let Some(value) = kv.strip_prefix("STOCKADE_SOCKET_PATH=") {
             socket_path = Some(PathBuf::from(value));
         }
     }

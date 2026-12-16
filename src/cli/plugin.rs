@@ -1259,11 +1259,11 @@ fn scrub_herdr_runtime_env(command: &mut Command) {
         crate::api::SOCKET_PATH_ENV_VAR,
         crate::server::socket_paths::CLIENT_SOCKET_PATH_ENV_VAR,
         crate::session::SESSION_ENV_VAR,
-        "HERDR_BIN_PATH",
-        "HERDR_ENV",
-        "HERDR_WORKSPACE_ID",
-        "HERDR_TAB_ID",
-        "HERDR_PANE_ID",
+        "STOCKADE_BIN_PATH",
+        "STOCKADE_ENV",
+        "STOCKADE_WORKSPACE_ID",
+        "STOCKADE_TAB_ID",
+        "STOCKADE_PANE_ID",
     ] {
         command.env_remove(key);
     }

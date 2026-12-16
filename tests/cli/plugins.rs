@@ -567,9 +567,9 @@ fn plugin_update_does_not_resurrect_a_plugin_unlinked_during_build() {
         .env("XDG_CONFIG_HOME", &config_home)
         .env("XDG_RUNTIME_DIR", &runtime_dir)
         .env("GIT_CONFIG_GLOBAL", &git_config)
-        .env_remove("HERDR_SOCKET_PATH")
-        .env_remove("HERDR_CLIENT_SOCKET_PATH")
-        .env_remove("HERDR_ENV")
+        .env_remove("STOCKADE_SOCKET_PATH")
+        .env_remove("STOCKADE_CLIENT_SOCKET_PATH")
+        .env_remove("STOCKADE_ENV")
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
     let child = update.spawn().unwrap();
@@ -1024,7 +1024,7 @@ min_herdr_version = "0.6.10"
 platforms = ["linux", "macos", "windows"]
 
 [[build]]
-command = ["sh", "-c", "echo built > built.txt; if [ -n \"$HERDR_SESSION\" ]; then echo \"$HERDR_SESSION\" > leaked-session.txt; fi"]
+command = ["sh", "-c", "echo built > built.txt; if [ -n \"$STOCKADE_SESSION\" ]; then echo \"$STOCKADE_SESSION\" > leaked-session.txt; fi"]
 
 [[actions]]
 id = "bootstrap"
@@ -1068,7 +1068,7 @@ command = ["sh", "-c", "echo bootstrap"]
         &[
             ("GIT_CONFIG_GLOBAL", &git_config),
             ("XDG_STATE_HOME", &base.join("state")),
-            ("HERDR_SESSION", Path::new("leaked-session")),
+            ("STOCKADE_SESSION", Path::new("leaked-session")),
         ],
     );
     assert!(
@@ -1106,7 +1106,7 @@ command = ["sh", "-c", "echo bootstrap"]
             .join("worktree-bootstrap")
             .join("leaked-session.txt")
             .exists(),
-        "build command should not inherit HERDR_SESSION"
+        "build command should not inherit STOCKADE_SESSION"
     );
 
     let uninstall = run_named_cli(
