@@ -77,6 +77,7 @@ impl Harness {
             .args(args)
             .env("XDG_CONFIG_HOME", &self.config_home)
             .env("XDG_RUNTIME_DIR", &self.runtime_dir)
+            .env("XDG_STATE_HOME", self.base.join("state"))
             .env("SHELL", "/bin/sh")
             .env_remove("STOCKADE_ENV")
             .env_remove("STOCKADE_SOCKET_PATH")
@@ -225,4 +226,98 @@ fn nested_guard_follows_stockade_env_not_herdr_env() {
         "STOCKADE_ENV must trigger the nested guard: {}",
         String::from_utf8_lossy(&inside_stockade.stderr)
     );
+}
+
+#[test]
+fn plugin_processes_get_upstream_names_alongside_stockade_names() {
+    // Plugins written for herdr read HERDR_ENV, HERDR_SOCKET_PATH, HERDR_BIN_PATH
+    // and the workspace/tab/pane ids. Plugin processes (only those) get both name
+    // families, with the same values.
+    let harness = Harness::new();
+    let plugin_dir = harness.base.join("plugin");
+    let dump = harness.base.join("plugin-env.txt");
+    fs::create_dir_all(&plugin_dir).unwrap();
+    fs::write(
+        plugin_dir.join("herdr-plugin.toml"),
+        format!(
+            "id = \"example.envcheck\"\nname = \"envcheck\"\nversion = \"0.1.0\"\n\
+             min_herdr_version = \"0.6.10\"\n\n[[actions]]\nid = \"dump\"\ntitle = \"Dump\"\n\
+             command = [\"sh\", \"-c\", \"env > {}\"]\n",
+            dump.display()
+        ),
+    )
+    .unwrap();
+
+    let server = harness
+        .stockade(&["server"])
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .expect("spawn stockade server");
+    let _server = ServerGuard(server);
+    wait_for_socket(
+        &harness.app_dir().join("herdr.sock"),
+        Duration::from_secs(10),
+    );
+
+    let run = |args: &[&str]| {
+        let output = harness.stockade(args).output().expect("run stockade");
+        assert!(
+            output.status.success(),
+            "{args:?} failed: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+    };
+    run(&["plugin", "link", plugin_dir.to_str().unwrap()]);
+    run(&[
+        "workspace",
+        "create",
+        "--cwd",
+        harness.base.to_str().unwrap(),
+    ]);
+    run(&[
+        "plugin",
+        "action",
+        "invoke",
+        "dump",
+        "--plugin",
+        "example.envcheck",
+    ]);
+
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while !dump.exists() && Instant::now() < deadline {
+        thread::sleep(Duration::from_millis(25));
+    }
+    // The shell redirect creates the file before `env` has written to it.
+    thread::sleep(Duration::from_millis(200));
+    let env = fs::read_to_string(&dump).expect("plugin action wrote its environment");
+    let get = |name: &str| {
+        env.lines()
+            .find_map(|line| line.strip_prefix(&format!("{name}=")))
+            .map(str::to_owned)
+    };
+
+    for (ours, theirs) in [
+        ("STOCKADE_ENV", "HERDR_ENV"),
+        ("STOCKADE_SOCKET_PATH", "HERDR_SOCKET_PATH"),
+        ("STOCKADE_BIN_PATH", "HERDR_BIN_PATH"),
+        ("STOCKADE_WORKSPACE_ID", "HERDR_WORKSPACE_ID"),
+        ("STOCKADE_TAB_ID", "HERDR_TAB_ID"),
+        ("STOCKADE_PANE_ID", "HERDR_PANE_ID"),
+    ] {
+        let value = get(ours).unwrap_or_else(|| panic!("{ours} missing in plugin env:\n{env}"));
+        assert_eq!(
+            get(theirs).as_deref(),
+            Some(value.as_str()),
+            "{theirs} must mirror {ours}"
+        );
+    }
+    // Nothing of the herdr pane the harness simulates may reach the plugin: not the
+    // renamed family, and not the ones stockade has no use for (session, client socket).
+    assert!(
+        !env.contains("foreign"),
+        "foreign herdr identity leaked into the plugin environment:\n{env}"
+    );
+
+    let _ = harness.stockade(&["server", "stop"]).output();
 }
