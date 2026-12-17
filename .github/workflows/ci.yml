@@ -58,7 +58,9 @@ jobs:
             kind: unix
             nextest_filter: all()
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    # The first run on a cold cache needs far longer than the 15 minutes upstream
+    # uses with its warm master caches; later runs restore them and finish sooner.
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
