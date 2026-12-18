@@ -280,8 +280,12 @@ run src/update.rs \
   "const HERDR_UPDATE_COMMAND: &str = \"${FORK_BIN} update\";"
 
 # --- 4. Identification ------------------------------------------------------
-# So that `--version` and `--help` say which build is running. Only these two
-# strings: the rest of the user-facing text keeps the upstream wording.
+# So that `--version`, `--help` and the first-run welcome screen say which
+# build is running. Only these strings: the rest of the user-facing text keeps
+# the upstream wording.
+run src/ui/onboarding.rs \
+  'pub(crate) const ONBOARDING_TITLE: &str = "  herdr";' \
+  "pub(crate) const ONBOARDING_TITLE: &str = \"  ${FORK_BIN}\";"
 run src/main.rs \
   'println!("herdr {}", crate::build_info::version());' \
   "println!(\"${FORK_BIN} {}\", crate::build_info::version());"
