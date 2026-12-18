@@ -4,7 +4,60 @@
 
 stockade is a terminal workspace manager for coding agents (a Rust TUI with a server-owned runtime), forked so we can carry changes the upstream project does not accept from third parties: TUI behaviour, runtime internals, agent integrations and team-specific workflow.
 
-Status: foundation work in progress. Binary naming, install instructions and releases are not final yet.
+Status: early. Releases are published for Linux, but the fork is still being set up.
+
+## Install
+
+You need Linux on x86_64 or aarch64, and the [GitHub CLI](https://cli.github.com/) logged in with an account that has access to this repository (it is private, so ask to be added as a collaborator):
+
+```sh
+gh auth login
+```
+
+Download the install script and run it:
+
+```sh
+gh api -H "Accept: application/vnd.github.raw" \
+  repos/vcenteio/stockade/contents/scripts/fork/install.sh > install-stockade.sh
+sh install-stockade.sh
+```
+
+It downloads the latest release with `gh`, checks it against the release's `sha256sums.txt` and installs the `stockade` binary in `~/.local/bin`. If that directory is not on your `PATH`, the script says so. To install a specific release, pass its tag:
+
+```sh
+sh install-stockade.sh v0.9.5-stockade.1
+```
+
+Settings, through environment variables:
+
+| Variable | Default | Effect |
+| --- | --- | --- |
+| `STOCKADE_INSTALL_DIR` | `~/.local/bin` | Where the binary goes. |
+| `STOCKADE_SKILL_DIRS` | `~/.claude/skills`, plus `~/.agents/skills` if `~/.agents` exists | Where the agent skill goes (colon-separated). Set it empty to skip the skill. |
+| `STOCKADE_REPO` | `vcenteio/stockade` | Repository to download releases from. |
+
+Check the install with `stockade --version`. It prints something like `stockade 0.9.5-stockade.1`.
+
+### Updating
+
+Run the install script again. It replaces the binary in place; stockade servers that are already running keep the old version until they are restarted. `stockade update` does not work yet, because the release manifest it reads sits in a private repository.
+
+### Agent skill
+
+Releases after `v0.9.5-stockade.1` also carry an agent skill, which the script installs as `stockade/SKILL.md` in each skill directory. It teaches coding agents running inside a stockade pane to use the `stockade` command and the `STOCKADE_*` variables. The upstream `herdr` skill does not work here: it checks `HERDR_ENV` and drives the `herdr` binary, which talks to a different server. For agents without a skills directory, `stockade --skill` prints the same file.
+
+### Next to herdr
+
+stockade and the official herdr can be installed together. The binary, configuration (`~/.config/stockade`), sockets and environment variables (`STOCKADE_*`) have their own names, so neither touches the other's sessions.
+
+### Uninstall
+
+```sh
+rm ~/.local/bin/stockade
+rm -rf ~/.claude/skills/stockade ~/.agents/skills/stockade
+```
+
+Remove `~/.config/stockade` as well if you want to delete the configuration and logs.
 
 ## How the fork is organised
 
