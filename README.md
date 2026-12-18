@@ -63,9 +63,11 @@ Remove `~/.config/stockade` as well if you want to delete the configuration and 
 
 | Branch | Purpose |
 | --- | --- |
-| `upstream-mirror` | Fast-forward only copy of `herdrdev/herdr` `master`. Never receives our commits. |
-| `feat/*`, `fix/*` | One change each, branched from the mirror and rebased on it. |
-| `main` | Integration branch. Never force-pushed. |
+| `main` | Integration branch: upstream plus the rename and the fork's own changes. Never force-pushed. |
+| `feat/*`, `fix/*` | One change each, branched from `main` and merged back into it. |
+| `upstream-mirror` | The upstream `master` commit `main` was last synced with. Fast-forward only, never receives our commits. |
+
+The rename is not kept as hand-made commits: `scripts/fork/apply-rename.sh` produces it, and `scripts/fork/gen-skill.sh` produces the agent skill. To bring in new upstream commits, run `scripts/fork/sync-upstream.sh`. It replays the fork on top of the new upstream (the generated parts are regenerated, so they never conflict), stops on real conflicts, and leaves the result as one commit on a local `sync/upstream-<sha>` branch to test before it reaches `main`.
 
 The `upstream` remote is fetch-only. Bugs that also affect upstream are reported there as issues, never as pull requests.
 
