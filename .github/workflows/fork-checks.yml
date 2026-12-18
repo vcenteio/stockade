@@ -1,0 +1,37 @@
+name: Fork checks
+
+# Fork-owned workflow (not from upstream herdr): offline tests for the scripts
+# under scripts/fork/. Kept apart from ci.yml so upstream syncs never conflict
+# on it. No Rust build, so it finishes in seconds.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fork-checks-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scripts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+        with:
+          persist-credentials: false
+
+      - name: Agent skill is up to date with upstream
+        run: scripts/fork/gen-skill.sh --check
+
+      - name: Agent skill generator tests
+        run: scripts/fork/test-gen-skill.sh
+
+      - name: Install script tests
+        run: scripts/fork/test-install.sh
