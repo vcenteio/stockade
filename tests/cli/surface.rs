@@ -594,7 +594,7 @@ fn explicit_client_command_respects_nested_guard() {
         .arg("client")
         .env("STOCKADE_ENV", "1")
         .env("XDG_CONFIG_HOME", &base)
-        .env_remove("HERDR_CONFIG_PATH")
+        .env_remove("STOCKADE_CONFIG_PATH")
         .output()
         .unwrap();
 

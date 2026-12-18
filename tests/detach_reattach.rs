@@ -128,7 +128,7 @@ fn spawn_server_with_config(
     cmd.env("STOCKADE_SOCKET_PATH", api_socket_path);
     cmd.env_remove("STOCKADE_CLIENT_SOCKET_PATH");
     cmd.env(
-        "HERDR_CONFIG_PATH",
+        "STOCKADE_CONFIG_PATH",
         config_home.join("stockade/config.toml"),
     );
     cmd.env("SHELL", "/bin/sh");

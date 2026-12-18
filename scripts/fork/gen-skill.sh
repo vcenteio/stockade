@@ -44,7 +44,8 @@ def die(message):
 # Identity variables stockade exports under its own prefix (see
 # scripts/fork/apply-rename.sh, ENV_FAMILY).
 RENAMED_ENV = {"ENV", "SOCKET_PATH", "CLIENT_SOCKET_PATH", "SESSION",
-               "PANE_ID", "TAB_ID", "WORKSPACE_ID", "BIN_PATH"}
+               "PANE_ID", "TAB_ID", "WORKSPACE_ID", "BIN_PATH",
+               "CONFIG_PATH", "LOG"}
 for name in sorted(set(re.findall(r"\bHERDR_([A-Z0-9_]+)", text))):
     if name not in RENAMED_ENV:
         die(f"HERDR_{name} is not renamed by stockade; decide how the skill should name it")

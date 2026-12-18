@@ -162,7 +162,7 @@ exec "$TEST_REMOTE_HERDR" "$@"
             )
             .env("STOCKADE_SESSION", "wrong-inherited-session")
             .env("STOCKADE_PANE_ID", "wrong-local-pane")
-            .env_remove("HERDR_CONFIG_PATH")
+            .env_remove("STOCKADE_CONFIG_PATH")
             .env_remove("HERDR_REMOTE_BINARY");
         command
     }

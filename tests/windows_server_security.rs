@@ -149,7 +149,7 @@ fn server_integrity_requires_startup_consent_on_both_endpoints() {
         for name in [
             "STOCKADE_SOCKET_PATH",
             "STOCKADE_CLIENT_SOCKET_PATH",
-            "HERDR_CONFIG_PATH",
+            "STOCKADE_CONFIG_PATH",
             "STOCKADE_SESSION",
             "HERDR_WORKSPACE",
             "HERDR_TAB",

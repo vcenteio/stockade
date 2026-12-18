@@ -71,8 +71,8 @@ expect_ok "regenerates after the upstream change"
 
 # 3. Guards against wording a plain rename would get wrong.
 setup
-printf '\nSet `HERDR_CONFIG_PATH` first.\n' >> "$upstream"
-expect_error "unknown HERDR_ variable" "HERDR_CONFIG_PATH is not renamed"
+printf '\nSet `HERDR_PLUGIN_ID` first.\n' >> "$upstream"
+expect_error "unknown HERDR_ variable" "HERDR_PLUGIN_ID is not renamed"
 
 setup
 printf '\nSee https://herdr.dev/docs.\n' >> "$upstream"

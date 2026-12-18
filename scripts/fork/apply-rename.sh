@@ -161,11 +161,12 @@ run src/logging.rs \
 # back to find "its" server. If both products used the same names, a stockade
 # started inside a herdr pane would talk to the herdr server (and be refused as
 # "nested"), and a herdr CLI run inside a stockade pane would talk to stockade.
-# Renaming exactly this family gives symmetric isolation. Deliberately NOT
-# renamed: HERDR_PLUGIN_* (the plugin contract, so upstream plugins keep
-# working), HERDR_CONFIG_PATH and HERDR_LOG (set by the user, not propagated),
-# and test-only variables.
-ENV_FAMILY='ENV|SOCKET_PATH|CLIENT_SOCKET_PATH|SESSION|PANE_ID|TAB_ID|WORKSPACE_ID|BIN_PATH'
+# Renaming exactly this family gives symmetric isolation. HERDR_CONFIG_PATH
+# and HERDR_LOG are set by the user, not by panes, but a shell profile that
+# sets them for herdr would point stockade at herdr's config and log filter,
+# so they are renamed too. Deliberately NOT renamed: HERDR_PLUGIN_* (the plugin
+# contract, so upstream plugins keep working) and test-only variables.
+ENV_FAMILY='ENV|SOCKET_PATH|CLIENT_SOCKET_PATH|SESSION|PANE_ID|TAB_ID|WORKSPACE_ID|BIN_PATH|CONFIG_PATH|LOG'
 ENV_TARGETS=(src tests scripts/release_perf_case.sh scripts/smoke_live_handoff_sessions.sh
   scripts/seed_navigator_demo.sh scripts/test_hermes_integration_asset.py)
 UPPER_BIN="$(printf '%s' "$FORK_BIN" | tr '[:lower:]' '[:upper:]')"

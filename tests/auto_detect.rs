@@ -262,7 +262,7 @@ fn session_attach_without_terminal_leaves_no_session() {
             .args(args)
             .env("XDG_CONFIG_HOME", &config_home)
             .env("XDG_RUNTIME_DIR", &runtime_dir)
-            .env_remove("HERDR_CONFIG_PATH")
+            .env_remove("STOCKADE_CONFIG_PATH")
             .env_remove("STOCKADE_ENV")
             .env_remove("STOCKADE_SESSION")
             .env_remove("STOCKADE_SOCKET_PATH")

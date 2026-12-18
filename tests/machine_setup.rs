@@ -205,7 +205,7 @@ fn setup_options(
         "STOCKADE_SOCKET_PATH",
         "STOCKADE_CLIENT_SOCKET_PATH",
         "HERDR_REMOTE_BINARY",
-        "HERDR_CONFIG_PATH",
+        "STOCKADE_CONFIG_PATH",
     ] {
         command.env_remove(name);
     }
@@ -335,7 +335,7 @@ fn machine_add_accepts_help_argument_order() {
         "STOCKADE_SOCKET_PATH",
         "STOCKADE_CLIENT_SOCKET_PATH",
         "HERDR_REMOTE_BINARY",
-        "HERDR_CONFIG_PATH",
+        "STOCKADE_CONFIG_PATH",
     ] {
         command.env_remove(name);
     }

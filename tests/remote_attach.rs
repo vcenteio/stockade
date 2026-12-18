@@ -116,7 +116,7 @@ exit 255
         .env("FAKE_SSH_APPROVED", &approval_path)
         .env("FAKE_SSH_ADVANCED", &advanced_path)
         .env("FAKE_SSH_FIRST_DONE", &first_done_path)
-        .env("HERDR_CONFIG_PATH", temp_dir.join("config.toml"))
+        .env("STOCKADE_CONFIG_PATH", temp_dir.join("config.toml"))
         .env_remove("STOCKADE_ENV")
         .env_remove("STOCKADE_SESSION")
         .env_remove("STOCKADE_SOCKET_PATH")

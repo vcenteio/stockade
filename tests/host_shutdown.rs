@@ -130,7 +130,7 @@ async fn host_shutdown_saves_layout_before_releasing_delay_lock() {
             .env("XDG_CONFIG_HOME", &base)
             .env("XDG_STATE_HOME", &base)
             .env("XDG_RUNTIME_DIR", &base)
-            .env("HERDR_CONFIG_PATH", &config)
+            .env("STOCKADE_CONFIG_PATH", &config)
             .env_remove("STOCKADE_SOCKET_PATH")
             .env("DBUS_SYSTEM_BUS_ADDRESS", address.trim())
             .env_remove("STOCKADE_CLIENT_SOCKET_PATH")
