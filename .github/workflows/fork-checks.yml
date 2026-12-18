@@ -27,6 +27,10 @@ jobs:
         with:
           persist-credentials: false
 
+      # Fails when an upstream sync undid part of the rename (scripts/fork/apply-rename.sh).
+      - name: Rename is fully applied
+        run: scripts/fork/apply-rename.sh --check
+
       - name: Agent skill is up to date with upstream
         run: scripts/fork/gen-skill.sh --check
 
