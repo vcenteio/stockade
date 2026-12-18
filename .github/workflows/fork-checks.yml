@@ -39,3 +39,6 @@ jobs:
 
       - name: Install script tests
         run: scripts/fork/test-install.sh
+
+      - name: Upstream sync script tests
+        run: scripts/fork/test-sync-upstream.sh
