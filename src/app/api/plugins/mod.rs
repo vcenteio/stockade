@@ -1529,7 +1529,10 @@ platforms = ["linux", "macos"]
     fn plugin_command_output_reader_caps_and_marks_truncation() {
         let output = read_capped_plugin_output("abcdef".as_bytes(), 3);
 
-        assert_eq!(output, "abc\n[herdr truncated plugin output after 3 bytes]");
+        assert_eq!(
+            output,
+            "abc\n[stockade truncated plugin output after 3 bytes]"
+        );
     }
 
     #[test]
@@ -1890,7 +1893,7 @@ command = ["sh", "-c", '"$STOCKADE_BIN_PATH" --list >/dev/null; printf "%s\n" "$
                 .as_nanos()
         ));
         std::fs::create_dir_all(&root).unwrap();
-        let executable = root.join("herdr test");
+        let executable = root.join("stockade test");
         std::fs::copy(std::env::current_exe().unwrap(), &executable).unwrap();
         let result = std::process::Command::new(&executable)
             .args([

@@ -288,6 +288,12 @@ run src/ui/onboarding.rs \
   'pub(crate) const ONBOARDING_TITLE: &str = "  herdr";' \
   "pub(crate) const ONBOARDING_TITLE: &str = \"  ${FORK_BIN}\";"
 run src/main.rs \
+  '("herdr", "Launch or attach to the persistent session"),' \
+  "(\"${FORK_BIN}\", \"Launch or attach to the persistent session\"),"
+run src/main.rs \
+  'println!("Home:   https://herdr.dev");' \
+  "println!(\"Home:   https://github.com/${FORK_REPO}\");"
+run src/main.rs \
   'println!("herdr {}", crate::build_info::version());' \
   "println!(\"${FORK_BIN} {}\", crate::build_info::version());"
 run src/main.rs \
@@ -331,6 +337,96 @@ run tests/client_mode.rs \
 run src/client/tests/mod.rs \
   'msg.contains("herdr server"),' \
   "msg.contains(\"${FORK_BIN} server\"),"
+
+# --- 4c. Binary name in CLI text --------------------------------------------
+# Help, usage lines, hints and messages tell people to run `herdr ...`, which
+# is the official binary, not this one. Too many strings for exact anchors, so
+# this rewrites `herdr` inside Rust string literals where it is used as a
+# command or the program's name: followed by spaces and a word, `<`, `[`, `{`
+# or `-`, or alone between backticks. A bare "herdr" literal is left alone: it
+# is a config value (ui.toast delivery = "herdr"), a JSON key or a process name.
+# Excluded: the remote code (remote hosts really run `herdr`), the fork's own
+# files. The clap command name and the completion generator take the bare
+# literal, so they are exact anchors.
+rc=0
+python3 -I - "$FORK_BIN" "$check_only" <<'PY' || rc=$?
+import pathlib, re, sys
+
+fork_bin, check_only = sys.argv[1], sys.argv[2] == "1"
+EXCLUDE_PREFIX = ("src/remote/", "src/remote.rs")
+EXCLUDE_FILE = {"src/herdr_compat.rs", "tests/fork_isolation.rs"}
+# Rust string literals: raw r#"..."# first, then ordinary "..." with escapes.
+LITERAL = re.compile(r'r(#*)".*?"\1|"(?:[^"\\]|\\.)*"', re.S)
+COMMAND = re.compile(
+    r"(?<![\w./@:=\\-])herdr(?= +[A-Za-z{<\[-])"  # herdr server, herdr <cmd>, herdr --remote
+    r"|(?<=`)herdr(?=`)"                           # `herdr`
+)
+EXACT = {
+    "src/cli/spec.rs": [
+        ('Command::new("herdr")', f'Command::new("{fork_bin}")'),
+        ('vec!["herdr".to_string()]', f'vec!["{fork_bin}".to_string()]'),
+    ],
+    "src/cli/completion.rs": [
+        ('&mut command, "herdr",', f'&mut command, "{fork_bin}",'),
+    ],
+    # Default names: the terminal window title and the command that reattaches
+    # to the default session.
+    "src/terminal_effects.rs": [
+        ('title.unwrap_or("herdr")', f'title.unwrap_or("{fork_bin}")'),
+        ('b"\\x1b]0;herdr\\x07"', f'b"\\x1b]0;{fork_bin}\\x07"'),
+    ],
+    "src/session.rs": [
+        ('None => "herdr".to_string(),', f'None => "{fork_bin}".to_string(),'),
+        ('assert_eq!(local_attach_command(), "herdr");', f'assert_eq!(local_attach_command(), "{fork_bin}");'),
+    ],
+    "src/update.rs": [
+        ('attach_command: Some(if session.default {\n                "herdr".to_string()',
+         f'attach_command: Some(if session.default {{\n                "{fork_bin}".to_string()'),
+        ('attach_command: Some("herdr"),', f'attach_command: Some("{fork_bin}"),'),
+    ],
+    "tests/cli/surface.rs": [
+        ('stdout.contains("#compdef herdr")', f'stdout.contains("#compdef {fork_bin}")'),
+    ],
+}
+
+# Literals that look like a command but are sanitizer test input/output.
+KEEP = {
+    "src/config/window_title.rs": {'"herdr api"'},
+    "src/terminal_effects.rs": {'"\\x1b]0;herdr api\\x07"'},
+}
+
+def rewriter(name):
+    keep = KEEP.get(name, set())
+    def rewrite_literal(match):
+        literal = match.group(0)
+        return literal if literal in keep else COMMAND.sub(fork_bin, literal)
+    return rewrite_literal
+
+pending = []
+for root in ("src", "tests"):
+    for path in sorted(pathlib.Path(root).rglob("*.rs")):
+        name = path.as_posix()
+        if name.startswith(EXCLUDE_PREFIX) or name in EXCLUDE_FILE:
+            continue
+        text = path.read_text(encoding="utf-8")
+        new = LITERAL.sub(rewriter(name), text)
+        for old, replacement in EXACT.get(name, []):
+            if old not in new and replacement not in new:
+                sys.exit(f"apply-rename: {name}: anchor not found (upstream changed it?):\n{old}")
+            new = new.replace(old, replacement)
+        if new != text:
+            pending.append(name)
+            if not check_only:
+                path.write_text(new, encoding="utf-8")
+for name in pending:
+    print(("pending: " if check_only else "renamed: ") + name)
+sys.exit(3 if check_only and pending else 0)
+PY
+case "$rc" in
+  0) ;;
+  3) pending=1 ;;
+  *) exit "$rc" ;;
+esac
 
 # --- 4d. Build warning ------------------------------------------------------
 # Upstream prints its external-contributor policy on every build. It is about

@@ -207,7 +207,7 @@ fn nested_guard_follows_stockade_env_not_herdr_env() {
     let inside_herdr = harness.stockade(&[]).output().expect("run stockade");
     let stderr = String::from_utf8_lossy(&inside_herdr.stderr);
     assert!(
-        !stderr.contains("nested herdr is disabled"),
+        !stderr.contains("nested stockade is disabled"),
         "HERDR_ENV must not trigger stockade's nested guard: {stderr}"
     );
     assert!(
@@ -222,7 +222,7 @@ fn nested_guard_follows_stockade_env_not_herdr_env() {
         .expect("run stockade nested");
     assert!(!inside_stockade.status.success());
     assert!(
-        String::from_utf8_lossy(&inside_stockade.stderr).contains("nested herdr is disabled"),
+        String::from_utf8_lossy(&inside_stockade.stderr).contains("nested stockade is disabled"),
         "STOCKADE_ENV must trigger the nested guard: {}",
         String::from_utf8_lossy(&inside_stockade.stderr)
     );

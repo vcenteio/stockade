@@ -26,7 +26,7 @@ fn integration_status(args: &[String]) -> std::io::Result<i32> {
         [] => false,
         [flag] if flag == "--outdated-only" => true,
         _ => {
-            eprintln!("usage: herdr integration status [--outdated-only]");
+            eprintln!("usage: stockade integration status [--outdated-only]");
             return Ok(2);
         }
     };
@@ -147,13 +147,13 @@ fn parse_integration_target(
 ) -> std::io::Result<Option<IntegrationCommandTarget>> {
     let Some(target) = args.first().map(|arg| arg.as_str()) else {
         eprintln!(
-            "usage: herdr integration {action} <pi|omp|claude|codex|copilot|devin|droid|kimi|opencode|kilo|hermes|qodercli|qwen|letta|cursor|mastracode|grok>"
+            "usage: stockade integration {action} <pi|omp|claude|codex|copilot|devin|droid|kimi|opencode|kilo|hermes|qodercli|qwen|letta|cursor|mastracode|grok>"
         );
         return Ok(None);
     };
     if args.len() != 1 {
         eprintln!(
-            "usage: herdr integration {action} <pi|omp|claude|codex|copilot|devin|droid|kimi|opencode|kilo|hermes|qodercli|qwen|letta|cursor|mastracode|grok>"
+            "usage: stockade integration {action} <pi|omp|claude|codex|copilot|devin|droid|kimi|opencode|kilo|hermes|qodercli|qwen|letta|cursor|mastracode|grok>"
         );
         return Ok(None);
     }
@@ -192,42 +192,42 @@ fn parse_integration_target(
 }
 
 fn print_integration_help() {
-    eprintln!("herdr integration commands:");
-    eprintln!("  herdr integration install pi");
-    eprintln!("  herdr integration install omp");
-    eprintln!("  herdr integration install claude");
-    eprintln!("  herdr integration install codex");
-    eprintln!("  herdr integration install copilot");
-    eprintln!("  herdr integration install devin");
-    eprintln!("  herdr integration install droid");
-    eprintln!("  herdr integration install kimi");
-    eprintln!("  herdr integration install opencode");
-    eprintln!("  herdr integration install kilo");
-    eprintln!("  herdr integration install hermes");
-    eprintln!("  herdr integration install qodercli");
-    eprintln!("  herdr integration install qwen");
-    eprintln!("  herdr integration install letta");
-    eprintln!("  herdr integration install cursor");
-    eprintln!("  herdr integration install mastracode");
-    eprintln!("  herdr integration install antigravity-cli");
-    eprintln!("  herdr integration install grok");
-    eprintln!("  herdr integration uninstall pi");
-    eprintln!("  herdr integration uninstall omp");
-    eprintln!("  herdr integration uninstall claude");
-    eprintln!("  herdr integration uninstall codex");
-    eprintln!("  herdr integration uninstall copilot");
-    eprintln!("  herdr integration uninstall devin");
-    eprintln!("  herdr integration uninstall droid");
-    eprintln!("  herdr integration uninstall kimi");
-    eprintln!("  herdr integration uninstall opencode");
-    eprintln!("  herdr integration uninstall kilo");
-    eprintln!("  herdr integration uninstall hermes");
-    eprintln!("  herdr integration uninstall qodercli");
-    eprintln!("  herdr integration uninstall qwen");
-    eprintln!("  herdr integration uninstall letta");
-    eprintln!("  herdr integration uninstall cursor");
-    eprintln!("  herdr integration uninstall mastracode");
-    eprintln!("  herdr integration uninstall antigravity-cli");
-    eprintln!("  herdr integration uninstall grok");
-    eprintln!("  herdr integration status [--outdated-only]");
+    eprintln!("stockade integration commands:");
+    eprintln!("  stockade integration install pi");
+    eprintln!("  stockade integration install omp");
+    eprintln!("  stockade integration install claude");
+    eprintln!("  stockade integration install codex");
+    eprintln!("  stockade integration install copilot");
+    eprintln!("  stockade integration install devin");
+    eprintln!("  stockade integration install droid");
+    eprintln!("  stockade integration install kimi");
+    eprintln!("  stockade integration install opencode");
+    eprintln!("  stockade integration install kilo");
+    eprintln!("  stockade integration install hermes");
+    eprintln!("  stockade integration install qodercli");
+    eprintln!("  stockade integration install qwen");
+    eprintln!("  stockade integration install letta");
+    eprintln!("  stockade integration install cursor");
+    eprintln!("  stockade integration install mastracode");
+    eprintln!("  stockade integration install antigravity-cli");
+    eprintln!("  stockade integration install grok");
+    eprintln!("  stockade integration uninstall pi");
+    eprintln!("  stockade integration uninstall omp");
+    eprintln!("  stockade integration uninstall claude");
+    eprintln!("  stockade integration uninstall codex");
+    eprintln!("  stockade integration uninstall copilot");
+    eprintln!("  stockade integration uninstall devin");
+    eprintln!("  stockade integration uninstall droid");
+    eprintln!("  stockade integration uninstall kimi");
+    eprintln!("  stockade integration uninstall opencode");
+    eprintln!("  stockade integration uninstall kilo");
+    eprintln!("  stockade integration uninstall hermes");
+    eprintln!("  stockade integration uninstall qodercli");
+    eprintln!("  stockade integration uninstall qwen");
+    eprintln!("  stockade integration uninstall letta");
+    eprintln!("  stockade integration uninstall cursor");
+    eprintln!("  stockade integration uninstall mastracode");
+    eprintln!("  stockade integration uninstall antigravity-cli");
+    eprintln!("  stockade integration uninstall grok");
+    eprintln!("  stockade integration status [--outdated-only]");
 }
