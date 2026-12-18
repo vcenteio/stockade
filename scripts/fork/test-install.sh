@@ -21,7 +21,9 @@ asset="stockade-linux-${arch}.tar.gz"
 mkdir -p "$work/release/pkg" "$work/bin"
 printf '#!/bin/sh\necho "stockade 0.0.0-test"\n' > "$work/release/pkg/stockade"
 chmod +x "$work/release/pkg/stockade"
-tar -C "$work/release/pkg" -czf "$work/release/$asset" stockade
+mkdir -p "$work/release/pkg/skills/stockade"
+printf -- '---\nname: stockade\n---\ntest skill\n' > "$work/release/pkg/skills/stockade/SKILL.md"
+tar -C "$work/release/pkg" -czf "$work/release/$asset" stockade skills/stockade/SKILL.md
 (cd "$work/release" && sha256sum "$asset" > sha256sums.txt)
 
 # Fake gh: `auth status` succeeds; `release download ... -D dir` copies the fake release.
@@ -39,12 +41,40 @@ chmod +x "$work/bin/gh"
 
 pass=0
 fail() { echo "FAIL: $*" >&2; exit 1; }
-run_installer() { PATH="$work/bin:$PATH" STOCKADE_INSTALL_DIR="$1" sh "$installer" "${@:2}"; }
+# HOME points into $work so the default skill directories never touch the real ones.
+mkdir -p "$work/home"
+run_installer() { HOME="$work/home" PATH="$work/bin:$PATH" STOCKADE_INSTALL_DIR="$1" sh "$installer" "${@:2}"; }
 
 # 1. A matching checksum installs an executable binary.
 out="$(run_installer "$work/ok" 2>&1)" || fail "valid release should install: $out"
 [ -x "$work/ok/stockade" ] || fail "binary missing after a valid install"
 echo "$out" | grep -q "stockade 0.0.0-test" || fail "installed binary did not run: $out"
+grep -q "test skill" "$work/home/.claude/skills/stockade/SKILL.md" || fail "skill not installed in ~/.claude/skills: $out"
+[ ! -e "$work/home/.agents" ] || fail "created ~/.agents although it did not exist"
+pass=$((pass + 1))
+
+# 1b. ~/.agents/skills gets the skill too when ~/.agents exists.
+mkdir -p "$work/home/.agents"
+out="$(run_installer "$work/ok" 2>&1)" || fail "reinstall should succeed: $out"
+grep -q "test skill" "$work/home/.agents/skills/stockade/SKILL.md" || fail "skill not installed in ~/.agents/skills: $out"
+pass=$((pass + 1))
+
+# 1c. STOCKADE_SKILL_DIRS picks the directories; empty skips the skill.
+out="$(STOCKADE_SKILL_DIRS="$work/s1:$work/s2" run_installer "$work/dirs" 2>&1)" || fail "custom skill dirs: $out"
+[ -f "$work/s1/stockade/SKILL.md" ] && [ -f "$work/s2/stockade/SKILL.md" ] || fail "skill missing in custom dirs: $out"
+rm -rf "$work/home/.claude"
+out="$(STOCKADE_SKILL_DIRS= run_installer "$work/noskill" 2>&1)" || fail "empty skill dirs: $out"
+[ -x "$work/noskill/stockade" ] || fail "binary missing when skipping the skill"
+[ ! -e "$work/home/.claude" ] || fail "empty STOCKADE_SKILL_DIRS still installed the skill"
+pass=$((pass + 1))
+
+# 1d. A release without the skill (such as v0.9.5-stockade.1) installs only the binary.
+tar -C "$work/release/pkg" -czf "$work/release/$asset" stockade
+(cd "$work/release" && sha256sum "$asset" > sha256sums.txt)
+out="$(run_installer "$work/old" 2>&1)" || fail "release without a skill should install: $out"
+[ -x "$work/old/stockade" ] || fail "binary missing for a release without a skill"
+echo "$out" | grep -q "has no agent skill" || fail "expected a no-skill note: $out"
+[ ! -e "$work/home/.claude" ] || fail "release without a skill created a skill directory"
 pass=$((pass + 1))
 
 # 2. A tampered archive is rejected and nothing is installed.

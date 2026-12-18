@@ -8,9 +8,17 @@
 # person installing: `gh auth login` first. If `gh` is missing it tries the
 # public release URL, which only works once the repository is public.
 #
+# It also installs the stockade agent skill (skills/stockade/SKILL.md, shipped
+# in the release archive) as <dir>/stockade/SKILL.md, so coding agents running
+# inside stockade panes know how to drive it. Releases without the skill only
+# install the binary.
+#
 # Environment:
 #   STOCKADE_REPO         owner/name of the release repository (default vcenteio/stockade)
 #   STOCKADE_INSTALL_DIR  where the binary goes (default $HOME/.local/bin)
+#   STOCKADE_SKILL_DIRS   colon-separated skill directories (default
+#                         $HOME/.claude/skills, plus $HOME/.agents/skills when
+#                         $HOME/.agents exists); set it empty to skip the skill
 set -eu
 
 REPO="${STOCKADE_REPO:-vcenteio/stockade}"
@@ -90,6 +98,36 @@ mv -f "$INSTALL_DIR/.stockade.new.$$" "$INSTALL_DIR/stockade"
 
 printf 'Installed %s\n' "$INSTALL_DIR/stockade"
 "$INSTALL_DIR/stockade" --version || true
+
+# The agent skill. A failure here leaves the binary installed and only warns.
+SKILL="skills/stockade/SKILL.md"
+if [ -z "${STOCKADE_SKILL_DIRS+set}" ]; then
+  STOCKADE_SKILL_DIRS="$HOME/.claude/skills"
+  [ -d "$HOME/.agents" ] && STOCKADE_SKILL_DIRS="$STOCKADE_SKILL_DIRS:$HOME/.agents/skills"
+fi
+if [ -z "$STOCKADE_SKILL_DIRS" ]; then
+  :
+elif ! tar -tzf "$TMP/$ASSET" | grep -qx "$SKILL"; then
+  printf 'Note: release %s has no agent skill; only the binary was installed.\n' "$VERSION"
+elif ! tar -xzf "$TMP/$ASSET" -C "$TMP" "$SKILL"; then
+  printf 'Warning: could not extract the agent skill from %s.\n' "$ASSET" >&2
+else
+  old_ifs="$IFS"
+  IFS=:
+  for dir in $STOCKADE_SKILL_DIRS; do
+    [ -n "$dir" ] || continue
+    target="$dir/stockade"
+    if mkdir -p "$target" &&
+      cp "$TMP/$SKILL" "$target/.SKILL.md.new.$$" &&
+      mv -f "$target/.SKILL.md.new.$$" "$target/SKILL.md"; then
+      printf 'Installed agent skill %s\n' "$target/SKILL.md"
+    else
+      rm -f "$target/.SKILL.md.new.$$"
+      printf 'Warning: could not install the agent skill in %s.\n' "$target" >&2
+    fi
+  done
+  IFS="$old_ifs"
+fi
 
 case ":$PATH:" in
   *":$INSTALL_DIR:"*) ;;

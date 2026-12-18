@@ -44,6 +44,10 @@ jobs:
         id: version
         run: scripts/fork/release-version.sh "$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
 
+      # The release ships skills/stockade/SKILL.md; it must match the upstream skill.
+      - name: Require an up-to-date agent skill
+        run: scripts/fork/gen-skill.sh --check
+
   build:
     needs: validate-tag
     strategy:
@@ -114,7 +118,10 @@ jobs:
           set -euo pipefail
           mkdir -p dist
           cp "target/${{ matrix.target }}/release/stockade" dist/stockade
-          tar -C dist -czf "${{ matrix.asset }}.tar.gz" stockade
+          # The agent skill travels with the binary; scripts/fork/install.sh installs it.
+          mkdir -p dist/skills/stockade
+          cp skills/stockade/SKILL.md dist/skills/stockade/SKILL.md
+          tar -C dist -czf "${{ matrix.asset }}.tar.gz" stockade skills/stockade/SKILL.md
 
       - name: Upload artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
