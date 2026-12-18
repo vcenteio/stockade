@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import re
 import subprocess
+import sys
 from pathlib import Path
 
 ALLOWED_TYPES = {
@@ -20,11 +21,28 @@ ALLOWED_TYPES = {
 SUBJECT_RE = re.compile(r"^(?P<kind>[a-z]+)(?:\([^)]+\))?!?:\s+\S")
 
 
-def git_subjects(rev_range: str) -> list[str]:
+def _log_subjects(*args: str) -> list[str]:
     output = subprocess.check_output(
-        ["git", "log", "--pretty=format:%s", rev_range], text=True
+        ["git", "log", "--pretty=format:%s", *args], text=True
     ).strip()
     return [line.strip() for line in output.splitlines() if line.strip()]
+
+
+def git_subjects(rev_range: str) -> list[str]:
+    try:
+        return _log_subjects(rev_range)
+    except subprocess.CalledProcessError:
+        # A force-push or a new branch leaves the base commit (the push's "before")
+        # missing or all zeros. Check only the head commit then; if the head is
+        # unusable too, this raises and the job still fails.
+        _, separator, head = rev_range.partition("..")
+        if not separator or not head:
+            raise
+        print(
+            f"cannot resolve {rev_range}; checking only {head}",
+            file=sys.stderr,
+        )
+        return _log_subjects("-1", head)
 
 
 def valid_subject(subject: str) -> bool:

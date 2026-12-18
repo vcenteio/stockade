@@ -170,6 +170,45 @@ class ConventionalCommitTests(unittest.TestCase):
                 "fix(update): switch channel",
             )
 
+    def test_git_subjects_checks_only_head_when_base_is_missing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            original_cwd = os.getcwd()
+            try:
+                os.chdir(tmp)
+                env = {
+                    **os.environ,
+                    "GIT_AUTHOR_NAME": "t",
+                    "GIT_AUTHOR_EMAIL": "t@example.invalid",
+                    "GIT_COMMITTER_NAME": "t",
+                    "GIT_COMMITTER_EMAIL": "t@example.invalid",
+                }
+                subprocess.run(["git", "init", "-q"], check=True, env=env)
+                for subject in ("fix: first", "feat: second"):
+                    subprocess.run(
+                        ["git", "commit", "-q", "--allow-empty", "-m", subject],
+                        check=True,
+                        env=env,
+                    )
+                head = subprocess.check_output(
+                    ["git", "rev-parse", "HEAD"], text=True
+                ).strip()
+
+                self.assertEqual(
+                    conventional_commits.git_subjects(f"HEAD~1..{head}"),
+                    ["feat: second"],
+                )
+                for base in ("0" * 40, "1" * 40):
+                    with mock.patch("sys.stderr"):
+                        self.assertEqual(
+                            conventional_commits.git_subjects(f"{base}..{head}"),
+                            ["feat: second"],
+                        )
+                with mock.patch("sys.stderr"):
+                    with self.assertRaises(subprocess.CalledProcessError):
+                        conventional_commits.git_subjects(f"{'0' * 40}..{'2' * 40}")
+            finally:
+                os.chdir(original_cwd)
+
 
 if __name__ == "__main__":
     unittest.main()
