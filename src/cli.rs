@@ -46,8 +46,8 @@ const TERMINAL_SESSION_CONTROL_USAGE: &str =
     "usage: herdr terminal session control <target> [--takeover] [--cols N] [--rows N]";
 pub(crate) const AGENT_HELP_FOOTER: &str = concat!(
     "Are you an AI? Use these resources ONLY IF your task specifically asks you to:\n",
-    "  Control Herdr panes, agents, or workspaces:\n",
-    "    SKIP if a Herdr skill is already in your context. Otherwise run: herdr --skill\n",
+    "  Control stockade panes, agents, or workspaces:\n",
+    "    SKIP if a stockade skill is already in your context. Otherwise run: stockade --skill\n",
     "  Help a human understand or set up Herdr, or debug a problem with it:\n",
     "    read the source and docs: https://github.com/herdrdev/herdr",
 );

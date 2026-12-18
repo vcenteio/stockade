@@ -380,3 +380,20 @@ fn integration_install_and_uninstall_leave_herdr_hooks_alone() {
         "{uninstalled}"
     );
 }
+
+#[test]
+fn skill_flag_prints_the_stockade_skill() {
+    // Agents in a stockade pane are told to run `stockade --skill`. The
+    // upstream skill would check HERDR_ENV and drive the `herdr` binary, which
+    // is a different server; the fork prints skills/stockade/SKILL.md instead.
+    let output = Command::new(env!("CARGO_BIN_EXE_stockade"))
+        .arg("--skill")
+        .output()
+        .expect("run stockade --skill");
+    assert!(output.status.success(), "stockade --skill failed");
+    let skill = String::from_utf8_lossy(&output.stdout);
+    assert!(skill.starts_with("---\nname: stockade\n"), "{skill}");
+    assert!(skill.contains(r#"test "${STOCKADE_ENV:-}" = 1"#), "{skill}");
+    assert!(!skill.contains("HERDR_ENV:-"), "{skill}");
+    assert!(skill.contains("stockade pane split"), "{skill}");
+}
