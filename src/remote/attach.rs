@@ -2752,6 +2752,14 @@ fn preview_assets_for_build<'a>(
 }
 
 fn remote_release_asset(asset_key: &str) -> io::Result<RemoteReleaseAsset> {
+    // Remote setup still installs to `~/.local/bin/herdr`. A stockade release
+    // must not be downloaded over the official herdr there.
+    if current_channel() == "stockade" {
+        return Err(io::Error::other(format!(
+            "stockade does not install itself on remote hosts yet; install a matching herdr there manually or set {REMOTE_BINARY_ENV_VAR}"
+        )));
+    }
+
     if crate::build_info::is_preview() {
         let build_id = crate::build_info::build_id().ok_or_else(|| {
             io::Error::other("preview client has no build id; set HERDR_REMOTE_BINARY or install Herdr on the remote manually")
