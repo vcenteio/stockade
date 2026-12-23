@@ -2,7 +2,7 @@
 
 > **Unofficial fork of [herdr](https://github.com/herdrdev/herdr).** Not affiliated with or supported by the herdr authors. Use the official project if you want the supported build.
 
-stockade is a terminal workspace manager for coding agents (a Rust TUI with a server-owned runtime), forked so we can carry changes the upstream project does not accept from third parties: TUI behaviour, runtime internals, agent integrations and team-specific workflow.
+stockade is a terminal workspace manager for coding agents (a Rust TUI with a server-owned runtime), forked so we can carry changes the upstream project does not accept from third parties: TUI behaviour, runtime internals and agent integrations.
 
 Status: early. Releases are published for Linux, but the fork is still being set up.
 
@@ -70,6 +70,10 @@ Remove `~/.config/stockade` as well if you want to delete the configuration and 
 The rename is not kept as hand-made commits: `scripts/fork/apply-rename.sh` produces it, and `scripts/fork/gen-skill.sh` produces the agent skill. To bring in new upstream commits, run `scripts/fork/sync-upstream.sh`. It replays the fork on top of the new upstream (the generated parts are regenerated, so they never conflict), stops on real conflicts, and leaves the result as one commit on a local `sync/upstream-<sha>` branch to test before it reaches `main`.
 
 The `upstream` remote is fetch-only. Bugs that also affect upstream are reported there as issues, never as pull requests.
+
+## Contributing and security
+
+Report bugs in this repository, not upstream, unless you can reproduce them with the official herdr. See [CONTRIBUTING](.github/CONTRIBUTING.md), and [SECURITY](.github/SECURITY.md) for vulnerabilities.
 
 ## Platforms
 
