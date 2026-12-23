@@ -29,8 +29,8 @@ jobs:
           persist-credentials: false
 
       # Releases come from integrated code only: the tagged commit must be on main.
-      # fetch-depth 0 above already brought every branch; credentials are not
-      # persisted, so a further fetch would fail on this private repository.
+      # fetch-depth 0 above already brought every branch, so no further
+      # fetch is needed (credentials are not persisted).
       - name: Require the tagged commit to be on main
         run: |
           if ! git merge-base --is-ancestor "$GITHUB_SHA" refs/remotes/origin/main; then

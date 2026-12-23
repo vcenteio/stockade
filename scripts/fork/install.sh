@@ -4,9 +4,8 @@
 #   scripts/fork/install.sh                      latest release
 #   scripts/fork/install.sh v0.9.5-stockade.1    a specific release
 #
-# The repository is private, so this uses the GitHub CLI with the login of the
-# person installing: `gh auth login` first. If `gh` is missing it tries the
-# public release URL, which only works once the repository is public.
+# Downloads with the GitHub CLI when it is logged in, otherwise (or if that
+# fails) with curl from the public release URL.
 #
 # It also installs the stockade agent skill (skills/stockade/SKILL.md, shipped
 # in the release archive) as <dir>/stockade/SKILL.md, so coding agents running
@@ -69,14 +68,15 @@ download_with_curl() {
     curl -fsSL -o "$TMP/$SUMS" "$base/$SUMS"
 }
 
+downloaded=0
 if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
   printf 'Downloading %s (%s) with gh...\n' "$ASSET" "$VERSION"
-  download_with_gh || die "gh could not download the release from $REPO (does your account have access to it?)"
-elif command -v curl >/dev/null 2>&1; then
+  if download_with_gh; then downloaded=1; fi
+fi
+if [ "$downloaded" = 0 ]; then
+  command -v curl >/dev/null 2>&1 || die "could not download the release: need curl or a logged-in GitHub CLI (gh)"
   printf 'Downloading %s (%s) with curl...\n' "$ASSET" "$VERSION"
-  download_with_curl || die "download failed. $REPO is private: install the GitHub CLI, run 'gh auth login' with an account that has access, and retry"
-else
-  die "need the GitHub CLI (gh, logged in) or curl"
+  download_with_curl || die "could not download $ASSET ($VERSION) from $REPO; check that the release exists"
 fi
 
 [ -s "$TMP/$ASSET" ] || die "$ASSET was not downloaded"
