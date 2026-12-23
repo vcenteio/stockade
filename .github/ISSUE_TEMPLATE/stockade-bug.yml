@@ -1,0 +1,52 @@
+name: Bug report
+description: Report a reproducible bug in stockade.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        stockade is an unofficial fork of herdr. If the bug also happens with the official herdr, report it to [herdr](https://github.com/herdrdev/herdr) instead.
+
+        For security problems, use **Report a vulnerability** in the Security tab, not this form.
+  - type: textarea
+    id: current-behavior
+    attributes:
+      label: Current behavior
+      description: What happens now?
+    validations:
+      required: true
+  - type: textarea
+    id: expected-behavior
+    attributes:
+      label: Expected behavior
+      description: What should happen instead?
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction
+      description: The shortest steps or commands that show the problem.
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      value: |
+        - stockade version (`stockade --version`):
+        - Linux distribution and architecture:
+        - Terminal:
+        - Agent and version, if relevant:
+    validations:
+      required: true
+  - type: dropdown
+    id: upstream
+    attributes:
+      label: Does it also happen with the official herdr?
+      options:
+        - "No"
+        - Not tested
+        - "Yes"
+    validations:
+      required: true
