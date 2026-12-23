@@ -40,5 +40,8 @@ jobs:
       - name: Install script tests
         run: scripts/fork/test-install.sh
 
+      - name: Update manifest tests
+        run: scripts/fork/test-update-manifest.sh
+
       - name: Upstream sync script tests
         run: scripts/fork/test-sync-upstream.sh
