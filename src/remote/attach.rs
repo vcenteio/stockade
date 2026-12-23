@@ -1543,6 +1543,7 @@ fn prepare_discovered_remote_herdr(
         }
     }
 
+    require_explicit_remote_binary(override_binary.as_deref())?;
     let mut stop_after_install_approved = false;
     if let Some(status_probe_herdr) = candidates.first().or_else(|| {
         remote_binary_exists(ssh, &remote_herdr)
@@ -1628,6 +1629,7 @@ fn prepare_windows_remote_herdr(
         }
     }
 
+    require_explicit_remote_binary(override_package.as_deref())?;
     let stop_after_install_approved = if let Some(candidate) = candidates.first() {
         confirm_remote_install_with_running_server(
             ssh,
@@ -2087,6 +2089,18 @@ fn remote_binary_override_path() -> io::Result<Option<PathBuf>> {
     }
 
     Ok(Some(path))
+}
+
+/// Remote setup installs to `~/.local/bin/herdr`, where the official herdr lives.
+/// stockade must not put itself there, neither by copying the local binary nor by
+/// downloading a release, so it only installs a binary the user names.
+fn require_explicit_remote_binary(override_binary: Option<&Path>) -> io::Result<()> {
+    if override_binary.is_some() {
+        return Ok(());
+    }
+    Err(io::Error::other(format!(
+        "no compatible herdr found on the remote host, and stockade does not install itself there; install or update the official herdr on that host, or set {REMOTE_BINARY_ENV_VAR} to a herdr binary to install"
+    )))
 }
 
 fn install_source_description(platform: &RemotePlatform, override_binary: Option<&Path>) -> String {
@@ -2752,14 +2766,6 @@ fn preview_assets_for_build<'a>(
 }
 
 fn remote_release_asset(asset_key: &str) -> io::Result<RemoteReleaseAsset> {
-    // Remote setup still installs to `~/.local/bin/herdr`. A stockade release
-    // must not be downloaded over the official herdr there.
-    if current_channel() == "stockade" {
-        return Err(io::Error::other(format!(
-            "stockade does not install itself on remote hosts yet; install a matching herdr there manually or set {REMOTE_BINARY_ENV_VAR}"
-        )));
-    }
-
     if crate::build_info::is_preview() {
         let build_id = crate::build_info::build_id().ok_or_else(|| {
             io::Error::other("preview client has no build id; set HERDR_REMOTE_BINARY or install Herdr on the remote manually")
@@ -6083,6 +6089,12 @@ function Get-Process {
             "--expected-protocol {CURRENT_PROTOCOL} --expected-version {}",
             current_version()
         )));
+    }
+
+    #[test]
+    fn remote_install_requires_an_explicit_binary() {
+        assert!(require_explicit_remote_binary(None).is_err());
+        assert!(require_explicit_remote_binary(Some(Path::new("/tmp/herdr"))).is_ok());
     }
 
     #[test]

@@ -96,10 +96,25 @@ struct SetupOptions<'a> {
     noninteractive: bool,
     windows: bool,
     windows_transport_failure: bool,
+    /// Name the binary to install. stockade refuses to install itself.
+    explicit_binary: bool,
 }
 
 fn setup(installed: &str, answer: &str, handoff: bool) -> SetupResult {
     setup_with_strict_host_key_failure(installed, answer, handoff, false)
+}
+
+fn setup_with_explicit_binary(installed: &str, answer: &str) -> SetupResult {
+    setup_options(
+        installed,
+        answer,
+        false,
+        false,
+        SetupOptions {
+            explicit_binary: true,
+            ..Default::default()
+        },
+    )
 }
 
 fn setup_with_strict_host_key_failure(
@@ -208,6 +223,10 @@ fn setup_options(
         "STOCKADE_CONFIG_PATH",
     ] {
         command.env_remove(name);
+    }
+    if options.explicit_binary {
+        // Any file works: the fake SSH discards what it receives.
+        command.env("HERDR_REMOTE_BINARY", root.join("bin/ssh"));
     }
     if options.noninteractive {
         // A redirected stdin makes machine add non-interactive while retaining
@@ -354,7 +373,7 @@ fn machine_add_accepts_help_argument_order() {
 
 #[test]
 fn machine_add_fresh_host_offers_installation_and_cancellation_saves_nothing() {
-    let result = setup("missing", "n\n", false);
+    let result = setup_with_explicit_binary("missing", "n\n");
     assert_eq!(result.probes, "platform\ncandidates\n", "{}", result.output);
     assert_eq!(result.prompts, 1, "{}", result.output);
     assert!(
@@ -376,6 +395,7 @@ fn machine_setup_accepts_a_native_windows_probe_without_a_posix_probe() {
         false,
         SetupOptions {
             windows: true,
+            explicit_binary: true,
             ..Default::default()
         },
     );
@@ -575,7 +595,7 @@ fn machine_add_reports_strict_host_key_failure() {
 
 #[test]
 fn machine_setup_old_install_requires_one_explicit_stop_approval() {
-    let result = setup("old", "y\n", false);
+    let result = setup_with_explicit_binary("old", "y\n");
     assert_eq!(result.prompts, 1, "{}", result.output);
     assert!(
         result
@@ -593,7 +613,7 @@ fn machine_setup_old_install_requires_one_explicit_stop_approval() {
 
 #[test]
 fn machine_setup_old_install_enter_cancels_without_remote_changes() {
-    let result = setup("old", "\n", false);
+    let result = setup_with_explicit_binary("old", "\n");
     assert!(result.actions.is_empty(), "{}", result.output);
     assert!(
         result.output.contains("machine was not saved"),
@@ -633,4 +653,28 @@ fn machine_setup_explicit_remote_handoff_remains_available_but_restart_fallback_
         "{}",
         result.output
     );
+}
+
+#[test]
+fn machine_setup_never_offers_to_install_stockade_over_the_remote_herdr() {
+    for (installed, windows) in [("missing", false), ("old", false), ("missing", true)] {
+        let result = setup_options(
+            installed,
+            "y\n",
+            false,
+            false,
+            SetupOptions {
+                windows,
+                ..Default::default()
+            },
+        );
+        assert!(!result.success, "{}", result.output);
+        assert_eq!(result.prompts, 0, "{}", result.output);
+        assert!(result.actions.is_empty(), "{}", result.output);
+        assert!(
+            result.output.contains("stockade does not install itself"),
+            "{}",
+            result.output
+        );
+    }
 }
