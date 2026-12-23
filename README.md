@@ -8,21 +8,15 @@ Status: early. Releases are published for Linux, but the fork is still being set
 
 ## Install
 
-You need Linux on x86_64 or aarch64, and the [GitHub CLI](https://cli.github.com/) logged in with an account that has access to this repository (it is private, so ask to be added as a collaborator):
+You need Linux on x86_64 or aarch64, and `curl`. Download the install script and run it:
 
 ```sh
-gh auth login
-```
-
-Download the install script and run it:
-
-```sh
-gh api -H "Accept: application/vnd.github.raw" \
-  repos/vcenteio/stockade/contents/scripts/fork/install.sh > install-stockade.sh
+curl -fsSL -o install-stockade.sh \
+  https://raw.githubusercontent.com/vcenteio/stockade/main/scripts/fork/install.sh
 sh install-stockade.sh
 ```
 
-It downloads the latest release with `gh`, checks it against the release's `sha256sums.txt` and installs the `stockade` binary in `~/.local/bin`. If that directory is not on your `PATH`, the script says so. To install a specific release, pass its tag:
+It downloads the latest release (with the GitHub CLI if you are logged in to it, otherwise with `curl`), checks it against the release's `sha256sums.txt` and installs the `stockade` binary in `~/.local/bin`. If that directory is not on your `PATH`, the script says so. To install a specific release, pass its tag:
 
 ```sh
 sh install-stockade.sh v0.9.5-stockade.1
@@ -40,7 +34,7 @@ Check the install with `stockade --version`. It prints something like `stockade 
 
 ### Updating
 
-Run the install script again. It replaces the binary in place; stockade servers that are already running keep the old version until they are restarted. `stockade update` does not work yet, because the release manifest it reads sits in a private repository.
+Run the install script again. It replaces the binary in place; stockade servers that are already running keep the old version until they are restarted. `stockade update` does not work yet, because the releases do not include the manifest it reads.
 
 ### Agent skill
 

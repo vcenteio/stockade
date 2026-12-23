@@ -77,6 +77,32 @@ echo "$out" | grep -q "has no agent skill" || fail "expected a no-skill note: $o
 [ ! -e "$work/home/.claude" ] || fail "release without a skill created a skill directory"
 pass=$((pass + 1))
 
+# 1e. Without a logged-in gh, or when gh fails, curl downloads the release.
+cat > "$work/bin/curl" <<EOF
+#!/bin/sh
+while [ \$# -gt 0 ]; do
+  case "\$1" in
+    -o) out="\$2"; shift ;;
+    https://*) url="\$1" ;;
+  esac
+  shift
+done
+echo "\$url" >> "$work/curl.log"
+cp "$work/release/\${url##*/}" "\$out"
+EOF
+chmod +x "$work/bin/curl"
+cp "$work/bin/gh" "$work/gh.ok"
+printf '#!/bin/sh\nexit 1\n' > "$work/bin/gh"
+out="$(run_installer "$work/curl-only" v1.2.3 2>&1)" || fail "install without gh should succeed: $out"
+[ -x "$work/curl-only/stockade" ] || fail "binary missing after a curl install"
+grep -q "/releases/download/v1.2.3/$asset" "$work/curl.log" || fail "unexpected curl URL: $(cat "$work/curl.log")"
+printf '#!/bin/sh\n[ "$1" = auth ]\n' > "$work/bin/gh"
+out="$(run_installer "$work/gh-fails" 2>&1)" || fail "install should fall back to curl: $out"
+[ -x "$work/gh-fails/stockade" ] || fail "binary missing after falling back to curl"
+grep -q "/releases/latest/download/$asset" "$work/curl.log" || fail "unexpected curl URL: $(cat "$work/curl.log")"
+cp "$work/gh.ok" "$work/bin/gh"
+pass=$((pass + 1))
+
 # 2. A tampered archive is rejected and nothing is installed.
 printf 'tampered' >> "$work/release/$asset"
 if out="$(run_installer "$work/bad" 2>&1)"; then fail "tampered archive was accepted"; fi
