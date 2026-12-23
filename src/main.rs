@@ -127,7 +127,7 @@ const DEFAULT_CONFIG: &str = r##"# stockade configuration
 # so existing preview installs stay there until explicitly switched.
 # channel = "stable"
 
-# Check herdr.dev for new Herdr versions in the background.
+# Check GitHub for new stockade releases in the background.
 # version_check = true
 
 # Check herdr.dev for remote agent-detection manifest updates in the background.

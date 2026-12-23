@@ -34,7 +34,15 @@ Check the install with `stockade --version`. It prints something like `stockade 
 
 ### Updating
 
-Run the install script again. It replaces the binary in place; stockade servers that are already running keep the old version until they are restarted. `stockade update` does not work yet, because the releases do not include the manifest it reads.
+From `v0.9.5-stockade.5` on, detach and run:
+
+```sh
+stockade update
+```
+
+It installs the latest release after checking its checksum, and tells you what to do with servers that are already running: they keep the old version until they restart. On older releases, run the install script again.
+
+`stockade update` replaces only the binary. To refresh the agent skill as well, run the install script, or `stockade --skill > ~/.claude/skills/stockade/SKILL.md`.
 
 ### Agent skill
 

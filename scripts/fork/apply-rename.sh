@@ -280,6 +280,25 @@ run src/update.rs \
   'const HERDR_UPDATE_COMMAND: &str = "herdr update";' \
   "const HERDR_UPDATE_COMMAND: &str = \"${FORK_BIN} update\";"
 
+# What `stockade update` and its notices tell people to run and stop.
+UPDATE_TEXT='s/(stockade update`?, then run )Herdr( again)/\1stockade\2/'
+for f in src/update.rs src/ui/release_notes.rs src/app/actions.rs src/server/headless/tests/mod.rs; do
+  grep -qE 'stockade update`?, then run Herdr again|(herdr|stockade) update`?, then run (Herdr|stockade) again' "$f" || {
+    echo "apply-rename: $f: update instruction not found (upstream changed it?)" >&2
+    exit 1
+  }
+done
+run src/update.rs \
+  '"Herdr was not updated."' "\"${FORK_BIN} was not updated.\""
+run src/update.rs \
+  '"Stop running Herdr sessions' "\"Stop running ${FORK_BIN} sessions"
+run src/update.rs \
+  '"one or more Herdr sessions must stop for this update. Stop running Herdr sessions' \
+  "\"one or more ${FORK_BIN} sessions must stop for this update. Stop running ${FORK_BIN} sessions"
+run src/main.rs \
+  '# Check herdr.dev for new Herdr versions in the background.' \
+  "# Check GitHub for new ${FORK_BIN} releases in the background."
+
 # --- 4. Identification ------------------------------------------------------
 # So that `--version`, `--help` and the first-run welcome screen say which
 # build is running. Only these strings: the rest of the user-facing text keeps
@@ -303,8 +322,7 @@ run src/main.rs \
 # --- 4a. Product name in the TUI and local errors ---------------------------
 # Text a stockade user reads that names herdr as if it were this program.
 # Left alone on purpose: remote-machine text (remote hosts still run herdr, see
-# src/remote/attach.rs), the update flow (`stockade update` cannot read the
-# release manifest yet) and server API errors.
+# src/remote/attach.rs) and server API errors.
 run src/client/shell/settings_overlay.rs \
   '&["off", "inside herdr", "via terminal", "via system"],' \
   "&[\"off\", \"inside ${FORK_BIN}\", \"via terminal\", \"via system\"],"
@@ -445,6 +463,18 @@ case "$rc" in
   3) pending=1 ;;
   *) exit "$rc" ;;
 esac
+
+# Runs after 4c, which turns `herdr update` into `stockade update`.
+for f in src/update.rs src/ui/release_notes.rs src/app/actions.rs src/server/headless/tests/mod.rs; do
+  if grep -qE 'stockade update`?, then run Herdr again' "$f"; then
+    if [ "$check_only" = 1 ]; then
+      echo "pending: $f"; pending=1
+    else
+      sed -i -E "$UPDATE_TEXT" "$f"
+      echo "renamed: $f"
+    fi
+  fi
+done
 
 # --- 4d. Build warning ------------------------------------------------------
 # Upstream prints its external-contributor policy on every build. It is about

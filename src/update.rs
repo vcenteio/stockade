@@ -63,17 +63,26 @@ fn fake_release_notes_body(version: &str) -> String {
 // Version
 // ---------------------------------------------------------------------------
 
+const STOCKADE_REVISION_SEPARATOR: &str = "-stockade.";
+
 /// Parsed semver version for comparison.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Version {
     pub major: u32,
     pub minor: u32,
     pub patch: u32,
+    /// stockade release on top of the upstream version: `n` in `x.y.z-stockade.n`.
+    /// `None` (a plain upstream version) sorts before every revision.
+    pub revision: Option<u32>,
 }
 
 impl Version {
     pub fn parse(s: &str) -> Option<Self> {
         let s = s.strip_prefix('v').unwrap_or(s);
+        let (s, revision) = match s.split_once(STOCKADE_REVISION_SEPARATOR) {
+            Some((base, revision)) => (base, Some(revision.parse().ok()?)),
+            None => (s, None),
+        };
         let parts: Vec<&str> = s.split('.').collect();
         if parts.len() != 3 {
             return None;
@@ -82,17 +91,24 @@ impl Version {
             major: parts[0].parse().ok()?,
             minor: parts[1].parse().ok()?,
             patch: parts[2].parse().ok()?,
+            revision,
         })
     }
 
     pub fn current() -> Self {
-        Self::parse(crate::build_info::BASE_VERSION).expect("invalid CARGO_PKG_VERSION")
+        Self::parse(&crate::build_info::version()).unwrap_or_else(|| {
+            Self::parse(crate::build_info::BASE_VERSION).expect("invalid CARGO_PKG_VERSION")
+        })
     }
 }
 
 impl std::fmt::Display for Version {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}.{}.{}", self.major, self.minor, self.patch)
+        write!(f, "{}.{}.{}", self.major, self.minor, self.patch)?;
+        if let Some(revision) = self.revision {
+            write!(f, "{STOCKADE_REVISION_SEPARATOR}{revision}")?;
+        }
+        Ok(())
     }
 }
 
@@ -1178,7 +1194,7 @@ fn prompt_to_stop_old_servers_before_update(
 ) -> Result<bool, String> {
     if !io::stdin().is_terminal() {
         return Err(
-            "one or more Herdr sessions must stop for this update. Stop running Herdr sessions when ready, then run `stockade update` again from an interactive terminal."
+            "one or more stockade sessions must stop for this update. Stop running stockade sessions when ready, then run `stockade update` again from an interactive terminal."
                 .to_string(),
         );
     }
@@ -1949,7 +1965,7 @@ pub(crate) fn update_install_command() -> &'static str {
 pub(crate) fn update_install_instruction(install_command: &str) -> String {
     match install_command {
         HERDR_UPDATE_COMMAND => {
-            "detach, run `stockade update`, then run Herdr again to reconnect".to_string()
+            "detach, run `stockade update`, then run stockade again to reconnect".to_string()
         }
         HOMEBREW_UPDATE_COMMAND => {
             "detach, run `brew update && brew upgrade herdr`, then run Herdr again to reconnect"
@@ -2290,8 +2306,10 @@ pub fn self_update(options: SelfUpdateOptions) -> Result<Version, String> {
         if !options.live_handoff
             && !prompt_to_complete_plain_update(&server_update_decisions, &release)?
         {
-            eprintln!("Herdr was not updated.");
-            eprintln!("Stop running Herdr sessions when ready, then run `stockade update` again.");
+            eprintln!("stockade was not updated.");
+            eprintln!(
+                "Stop running stockade sessions when ready, then run `stockade update` again."
+            );
             return Ok(current);
         }
         install_downloaded_update(downloaded_update)?;
@@ -3005,7 +3023,8 @@ mod tests {
             Some(Version {
                 major: 1,
                 minor: 2,
-                patch: 3
+                patch: 3,
+                revision: None
             })
         );
     }
@@ -3017,7 +3036,8 @@ mod tests {
             Some(Version {
                 major: 0,
                 minor: 1,
-                patch: 0
+                patch: 0,
+                revision: None
             })
         );
     }
@@ -3255,7 +3275,7 @@ mod tests {
     fn update_install_instruction_distinguishes_install_from_restart() {
         assert_eq!(
             update_install_instruction(HERDR_UPDATE_COMMAND),
-            "detach, run `stockade update`, then run Herdr again to reconnect"
+            "detach, run `stockade update`, then run stockade again to reconnect"
         );
         assert_eq!(
             update_install_instruction(HOMEBREW_UPDATE_COMMAND),
@@ -3898,8 +3918,48 @@ mod tests {
             major: 0,
             minor: 1,
             patch: 0,
+            revision: None,
         };
         assert_eq!(v.to_string(), "0.1.0");
+    }
+
+    #[test]
+    fn stockade_revisions_parse_order_and_display() {
+        let version = |s: &str| Version::parse(s).unwrap();
+
+        assert_eq!(version("v0.9.5-stockade.4").revision, Some(4));
+        assert_eq!(version("v0.9.5-stockade.4").to_string(), "0.9.5-stockade.4");
+        assert!(version("0.9.5") < version("0.9.5-stockade.0"));
+        assert!(version("0.9.5-stockade.9") < version("0.9.5-stockade.10"));
+        assert!(version("0.9.5-stockade.10") < version("0.9.6-stockade.1"));
+        for invalid in ["0.9.5-stockade", "0.9.5-stockade.", "0.9.5-stockade.x"] {
+            assert_eq!(Version::parse(invalid), None, "{invalid}");
+        }
+    }
+
+    #[test]
+    fn stable_manifest_offers_only_newer_stockade_revisions() {
+        let (os, arch) = platform_target();
+        let manifest: UpdateManifest = serde_json::from_value(serde_json::json!({
+            "version": "0.9.5-stockade.5",
+            "protocol": 22,
+            "endpoint_generation": 1,
+            "notes": "### Changed\n- One",
+            "assets": { format!("{os}-{arch}"): {
+                "url": "https://example.com/stockade",
+                "sha256": "a".repeat(64),
+            } },
+        }))
+        .unwrap();
+        let offered = |current: &str| {
+            release_info_from_manifest(&manifest, &Version::parse(current).unwrap(), false).unwrap()
+        };
+
+        let release = offered("0.9.5-stockade.4").expect("a newer revision is an update");
+        // A restarted server reports this exact label (see runtime_matches_release).
+        assert_eq!(release.label(), "0.9.5-stockade.5");
+        assert!(offered("0.9.5-stockade.5").is_none());
+        assert!(offered("0.9.6-stockade.1").is_none());
     }
 
     #[test]

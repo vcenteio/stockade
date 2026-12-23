@@ -4323,7 +4323,7 @@ mod tests {
         assert_eq!(toast.title, "v0.5.0 available");
         assert_eq!(
             toast.context,
-            "detach, run `stockade update`, then run Herdr again to reconnect"
+            "detach, run `stockade update`, then run stockade again to reconnect"
         );
     }
 
