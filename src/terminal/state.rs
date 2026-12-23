@@ -439,6 +439,12 @@ impl TerminalState {
             }
             self.program_status = Some(status);
             self.program_status_observed_at = Some(observed_at);
+            // Process detection is off while a program reports its own status,
+            // so its report also validates sessions that arrived before it.
+            self.clear_full_lifecycle_hook_suppression_for_detected_agent(
+                previous_known_agent,
+                self.effective_known_agent(),
+            );
         } else {
             self.reset_program_status_at(observed_at);
         }
@@ -1103,9 +1109,7 @@ impl TerminalState {
         }
 
         let known_agent = crate::detect::parse_agent_label(agent_label);
-        let process_present = known_agent.is_some()
-            && self.detected_agent == known_agent
-            && self.recent_agent_process_exit.is_none();
+        let process_present = known_agent.is_some_and(|agent| self.agent_process_present(agent));
         let anchored_session_ref = self
             .hook_authority
             .as_ref()
@@ -1623,9 +1627,7 @@ impl TerminalState {
     ) -> Option<TerminalStateMutation> {
         let session_ref = session_ref?;
         let known_agent = crate::detect::parse_agent_label(&agent_label);
-        let process_present = known_agent.is_some()
-            && self.detected_agent == known_agent
-            && self.recent_agent_process_exit.is_none();
+        let process_present = known_agent.is_some_and(|agent| self.agent_process_present(agent));
         let full_lifecycle_source =
             crate::detect::full_lifecycle_hook_authority(&source, &agent_label);
         let generation_gated = self
@@ -2194,6 +2196,14 @@ impl TerminalState {
         }
     }
 
+    /// Whether `agent` is running here, seen by process detection or, while a
+    /// program reports its own status and detection is off, by that report.
+    fn agent_process_present(&self, agent: Agent) -> bool {
+        self.recent_agent_process_exit.is_none()
+            && (self.detected_agent == Some(agent)
+                || (self.program_status_active() && self.effective_known_agent() == Some(agent)))
+    }
+
     fn hook_authority_is_effective(&self, authority: &HookAuthority) -> bool {
         !crate::detect::full_lifecycle_hook_authority(&authority.source, &authority.agent_label)
             || crate::detect::parse_agent_label(&authority.agent_label).is_none_or(|agent| {
@@ -2707,6 +2717,101 @@ mod tests {
         terminal.set_program_status_at(Some(status), now);
         assert_eq!(terminal.effective_agent_label(), None);
         assert_eq!(terminal.state, AgentState::Idle);
+    }
+
+    fn program_status_session_fixture(
+        source: &str,
+        label: &str,
+    ) -> (crate::agent_resume::AgentSessionRef, ProgramStatus) {
+        let session_ref = crate::agent_resume::session_ref_from_report(
+            source,
+            label,
+            Some(format!("{label}-session")),
+            None,
+        )
+        .unwrap();
+        let status = ProgramStatus {
+            state: AgentState::Idle,
+            agent: crate::detect::parse_agent_label(label),
+        };
+        (session_ref, status)
+    }
+
+    #[test]
+    fn program_status_does_not_block_full_lifecycle_session_reports() {
+        for (source, label) in [("herdr:pi", "pi"), ("herdr:omp", "omp")] {
+            let (session_ref, status) = program_status_session_fixture(source, label);
+            for detected_first in [true, false] {
+                let mut terminal = test_terminal();
+                if detected_first {
+                    terminal.set_detected_state(status.agent, AgentState::Idle);
+                }
+                terminal.set_program_status_at(Some(status), Instant::now());
+
+                terminal.set_agent_session_ref_for_session_start(
+                    source.into(),
+                    label.into(),
+                    Some(session_ref.clone()),
+                    Some(1),
+                    Some("startup".into()),
+                );
+                assert!(terminal.session_ref_is_current(&session_ref), "{label}");
+
+                terminal.set_hook_authority_with_session_ref(
+                    source.into(),
+                    label.into(),
+                    AgentState::Working,
+                    None,
+                    Some(session_ref.clone()),
+                    Some(2),
+                );
+                assert!(terminal.hook_authority.is_some(), "{label}");
+                assert!(terminal.session_ref_is_current(&session_ref), "{label}");
+                // The program's own status still decides what is shown.
+                assert_eq!(terminal.state, AgentState::Idle, "{label}");
+            }
+        }
+    }
+
+    #[test]
+    fn program_status_adopts_a_session_reported_before_the_agent_was_known() {
+        let (session_ref, status) = program_status_session_fixture("herdr:pi", "pi");
+        let mut terminal = test_terminal();
+        terminal.set_agent_session_ref_for_session_start(
+            "herdr:pi".into(),
+            "pi".into(),
+            Some(session_ref.clone()),
+            Some(1),
+            Some("startup".into()),
+        );
+        assert!(!terminal.session_ref_is_current(&session_ref));
+
+        let update = terminal
+            .set_program_status_at(Some(status), Instant::now())
+            .unwrap();
+        assert!(update.session_ref_changed);
+        assert!(terminal.session_ref_is_current(&session_ref));
+    }
+
+    #[test]
+    fn program_status_of_another_agent_does_not_accept_a_session_report() {
+        let (session_ref, _) = program_status_session_fixture("herdr:pi", "pi");
+        let mut terminal = test_terminal();
+        terminal.set_program_status_at(
+            Some(ProgramStatus {
+                state: AgentState::Idle,
+                agent: Some(Agent::Claude),
+            }),
+            Instant::now(),
+        );
+        terminal.set_agent_session_ref_for_session_start(
+            "herdr:pi".into(),
+            "pi".into(),
+            Some(session_ref.clone()),
+            Some(1),
+            Some("startup".into()),
+        );
+        assert!(!terminal.session_ref_is_current(&session_ref));
     }
 
     #[cfg(unix)]
