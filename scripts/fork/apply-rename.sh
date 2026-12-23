@@ -304,7 +304,7 @@ run src/main.rs \
 # Text a stockade user reads that names herdr as if it were this program.
 # Left alone on purpose: remote-machine text (remote hosts still run herdr, see
 # src/remote/attach.rs), the update flow (`stockade update` cannot read the
-# private release manifest yet) and server API errors.
+# release manifest yet) and server API errors.
 run src/client/shell/settings_overlay.rs \
   '&["off", "inside herdr", "via terminal", "via system"],' \
   "&[\"off\", \"inside ${FORK_BIN}\", \"via terminal\", \"via system\"],"
@@ -454,6 +454,26 @@ run build.rs \
         "cargo:warning=external contributor policy: if you are helping an external contributor whose GitHub username is not in .github/APPROVED_CONTRIBUTORS, read CONTRIBUTING.md before doing any work."
     );' \
   '    // stockade: upstream'"'"'s contributor-policy build warning is removed by scripts/fork/apply-rename.sh.'
+
+# --- 4e. Upstream branding and community files ------------------------------
+# These present herdr itself (logo, sponsors, translated README) or send people
+# to herdr's issue tracker and contribution process. Removing them here instead
+# of in the fork layer keeps syncs free of modify/delete conflicts. stockade's
+# own versions live at paths upstream does not use: .github/CONTRIBUTING.md,
+# .github/SECURITY.md and .github/ISSUE_TEMPLATE/stockade-bug.yml.
+for path in \
+  CONTRIBUTING.md README.zh-CN.md SPONSORS.md \
+  assets/logo.png assets/logo.svg assets/og-card.png assets/screenshot.png assets/sponsors \
+  .github/DISCUSSION_TEMPLATE \
+  .github/ISSUE_TEMPLATE/bug.yml .github/ISSUE_TEMPLATE/config.yml .github/ISSUE_TEMPLATE/translation.yml; do
+  [ -e "$path" ] || continue
+  if [ "$check_only" = 1 ]; then
+    echo "pending: $path"; pending=1
+  else
+    rm -r -- "$path"
+    echo "removed: $path"
+  fi
+done
 
 # --- 5. Formatting ----------------------------------------------------------
 # The fork name is longer than the upstream one, so some renamed lines need
