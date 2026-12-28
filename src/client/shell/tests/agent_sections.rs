@@ -220,3 +220,26 @@ fn agents_of_a_disconnected_machine_go_last_and_out_of_the_other_counts() {
         .iter()
         .any(|row| row.contains("offline") && row.ends_with(" 6")));
 }
+
+/// The space row that shows the state of `projected`'s only space.
+fn space_icon(projected: ClientShellSnapshot) -> String {
+    let mut state = state(projected, default_config());
+    let frame = state.compose(106, 60).expect("frame").frame;
+    let rect = state.hits.workspaces[0].rect;
+    let start = usize::from(rect.y) * usize::from(frame.width) + usize::from(rect.x);
+    frame.cells[start..start + usize::from(rect.width)]
+        .iter()
+        .map(|cell| cell.symbol.as_str())
+        .collect()
+}
+
+#[test]
+fn a_space_waits_only_when_none_of_its_agents_is_busy() {
+    let mut projected = every_state();
+    projected.workspaces[0].agent_status = AgentStatus::Working;
+    assert!(space_icon(projected.clone()).contains('●'));
+    projected
+        .agents
+        .retain(|agent| agent.pane_id == "waiting" || agent.pane_id == "idle_1");
+    assert!(space_icon(projected).contains('◔'));
+}

@@ -151,6 +151,11 @@ pub(super) fn render_collapsed(
                 );
             }
             let stale = endpoint.status != ClientEndpointStatus::Online;
+            let (mark, mark_color) = workspace_status_mark(
+                workspace.agent_status,
+                super::sidebar::workspace_agents(snapshot, &workspace.workspace_id),
+                config,
+            );
             let number = format!(" {}", workspace.number);
             let number_width = super::render::display_width(&number).min(rect.width);
             let dim = if stale {
@@ -177,13 +182,9 @@ pub(super) fn render_collapsed(
                 rect.x.saturating_add(number_width),
                 rect.y,
                 rect.width.saturating_sub(number_width),
-                status_icon(workspace.agent_status, config.status_indicators),
+                mark,
                 Style::default()
-                    .fg(if stale {
-                        palette.overlay0
-                    } else {
-                        status_color(workspace.agent_status, palette)
-                    })
+                    .fg(if stale { palette.overlay0 } else { mark_color })
                     .add_modifier(dim),
             );
             hits.workspaces.push(WorkspaceHit {
@@ -471,8 +472,12 @@ pub(super) fn render_expanded(
                 super::sidebar::render_workspace_rows(
                     buffer,
                     nested,
-                    status,
-                    config.status_indicators,
+                    super::sidebar::displayed_workspace_mark(
+                        snapshot,
+                        workspace,
+                        collapsed_groups,
+                        config,
+                    ),
                     entry,
                     tokens,
                     endpoint_active && workspace.focused,

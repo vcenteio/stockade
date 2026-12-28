@@ -214,6 +214,35 @@ fn agent_status_mark(
     }
 }
 
+/// Icon and color for a space showing `status`. It waits when its agents only wait for their
+/// own jobs, although the server counts them as working or idle.
+fn workspace_status_mark<'a>(
+    status: crate::api::schema::AgentStatus,
+    agents: impl Iterator<Item = &'a crate::protocol::ClientShellAgent>,
+    config: &ClientShellConfig,
+) -> (&'static str, ratatui::style::Color) {
+    use crate::api::schema::AgentStatus;
+    let mut waiting = false;
+    let mut busy = false;
+    if matches!(status, AgentStatus::Working | AgentStatus::Idle) {
+        for agent in agents {
+            if agent_is_waiting(agent) {
+                waiting = true;
+            } else if agent.agent_status == AgentStatus::Working {
+                busy = true;
+            }
+        }
+    }
+    if waiting && !busy {
+        ("◔", config.palette.blue)
+    } else {
+        (
+            status_icon(status, config.status_indicators),
+            status_color(status, &config.palette),
+        )
+    }
+}
+
 fn agent_is_waiting(agent: &crate::protocol::ClientShellAgent) -> bool {
     use crate::api::schema::AgentStatus;
     // Claude reports itself as working while it waits; screen detection sees it as idle.

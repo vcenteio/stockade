@@ -227,7 +227,8 @@ fn an_agent_waiting_for_its_jobs_is_drawn_as_waiting() {
         .iter()
         .map(|cell| cell.symbol.as_str())
         .collect::<String>();
-    assert_eq!(text.matches('◔').count(), 1);
+    // The agent and its space; the other agent of the pair has jobs but is not waiting.
+    assert_eq!(text.matches('◔').count(), 2);
     assert!(text.contains("pane_1 · 2 jobs"));
     assert!(text.contains("pane_2 · 1 job "));
 }
