@@ -18,6 +18,8 @@ use super::config_edit::{
 // `new`/`load`; filter before it starts an unnecessary hook process.
 const SESSION_START_MATCHER: &str = "^(startup|resume|clear|compact|fork)$";
 
+pub(crate) mod background_jobs;
+
 struct HookRemoval {
     event: &'static str,
     actions: &'static [&'static str],
