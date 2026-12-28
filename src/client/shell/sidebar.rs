@@ -127,10 +127,13 @@ pub(crate) fn render_collapsed_sidebar(
         detail_area.width,
         detail_area.height.saturating_sub(1),
     );
-    let (listed, hidden): (Vec<_>, Vec<_>) =
-        super::super::agent_sidebar::placed_agent_pane_ids(snapshot, config.agent_list())
-            .into_iter()
-            .partition(|(_, placement)| !placement.hidden);
+    let (listed, hidden): (Vec<_>, Vec<_>) = super::super::agent_sidebar::placed_agent_pane_ids(
+        snapshot,
+        &ClientEndpointId::Local,
+        config.agent_list(),
+    )
+    .into_iter()
+    .partition(|(_, placement)| !placement.hidden);
     if listed.len() < detail_content.height as usize {
         super::super::agent_sections::render_hidden_idle_count(
             buffer,
@@ -453,6 +456,7 @@ pub(crate) fn render_sidebar(
         buffer,
         detail_area,
         snapshot,
+        state.active_endpoint_id,
         config,
         state.agent_scroll,
         hits,

@@ -195,6 +195,7 @@ const DEFAULT_CONFIG: &str = r##"# stockade configuration
 # resize_pane_right = ""  # optional, e.g. "ctrl+shift+alt+right"
 # toggle_sidebar = "prefix+b"
 # toggle_agent_panel_scope = "prefix+shift+b"
+# toggle_agent_pin = ""       # optional, e.g. "prefix+shift+y"
 
 # Navigate-mode movement. These local shortcuts win while navigate mode is open.
 # They are independent from focus_pane_*. Do not include prefix+, esc, enter, tab, or 1..9 here.

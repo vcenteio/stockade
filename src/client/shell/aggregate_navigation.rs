@@ -58,7 +58,7 @@ pub(super) struct AggregateAgentTarget {
 pub(super) fn aggregate_agent_rows<'a>(
     endpoints: &'a [ClientShellEndpoint],
     active_endpoint_id: &ClientEndpointId,
-    mut options: AgentListOptions,
+    mut options: AgentListOptions<'_>,
 ) -> Vec<AggregateAgentRow<'a>> {
     let active_index = endpoints
         .iter()
@@ -146,6 +146,7 @@ pub(super) fn aggregate_agent_rows<'a>(
         .flat_map(|endpoint| {
             super::agent_sidebar::ordered_agent_pane_ids(
                 endpoint.snapshot,
+                endpoint.endpoint_id,
                 AgentListOptions {
                     scope: crate::config::AgentPanelScopeConfig::All,
                     ..options.without_sections()
@@ -202,11 +203,16 @@ fn retain_scope(
 fn sort_aggregate_rows(
     rows: &mut [AggregateAgentRow<'_>],
     active_endpoint_id: &ClientEndpointId,
-    options: AgentListOptions,
+    options: AgentListOptions<'_>,
 ) {
     for row in rows.iter_mut() {
         let focused = row.agent.focused && row.endpoint.endpoint_id == active_endpoint_id;
-        row.placement = options.place(row.agent, focused, row.endpoint.stale());
+        row.placement = options.place(
+            row.endpoint.endpoint_id,
+            row.agent,
+            focused,
+            row.endpoint.stale(),
+        );
     }
     match options.sort {
         crate::config::AgentPanelSortConfig::Spaces => {}
@@ -221,6 +227,7 @@ fn sort_aggregate_rows(
             rows.sort_by_key(|row| (row.placement.section, std::cmp::Reverse(row.recency)))
         }
     }
+    rows.sort_by_key(|row| options.pin_order(row.endpoint.endpoint_id, &row.agent.pane_id));
 }
 
 struct ClientAgentViewEntry<'a> {
@@ -315,7 +322,7 @@ impl crate::agent_view_eval::AgentViewEntry for ClientAgentViewEntry<'_> {
 pub(super) fn online_agent_targets(
     endpoints: &[ClientShellEndpoint],
     active_endpoint_id: &ClientEndpointId,
-    options: AgentListOptions,
+    options: AgentListOptions<'_>,
 ) -> Vec<AggregateAgentTarget> {
     aggregate_agent_rows(endpoints, active_endpoint_id, options)
         .into_iter()

@@ -14,6 +14,14 @@ pub(super) struct ClientRemoteCollapsedGroups {
     pub(super) collapsed_groups: Vec<String>,
 }
 
+#[derive(Clone, Debug, Deserialize, Serialize)]
+pub(super) struct ClientPinnedAgent {
+    /// Saved machine; missing for the local endpoint.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) profile_id: Option<String>,
+    pub(super) pane_id: String,
+}
+
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
 pub(super) struct ClientChromePreferences {
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -28,6 +36,8 @@ pub(super) struct ClientChromePreferences {
     pub(super) agent_panel_scope: Option<crate::config::AgentPanelScopeConfig>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub(super) idle_agents_expanded: bool,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(super) pinned_agents: Vec<ClientPinnedAgent>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(super) collapsed_groups: Vec<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]

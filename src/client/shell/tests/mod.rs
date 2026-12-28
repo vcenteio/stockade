@@ -245,6 +245,7 @@ fn surface_with_popup() -> PaneSurfaceFrame {
     surface
 }
 
+mod agent_pins;
 mod agent_scope;
 mod agent_sections;
 mod agents_worktrees_notifications;
