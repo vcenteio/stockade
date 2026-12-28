@@ -241,6 +241,9 @@ pub struct AgentInfo {
     pub interactive_ready: bool,
     #[serde(default)]
     pub state_change_seq: u64,
+    /// Server clock time of the last state change. Absent until the first one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub state_changed_unix_ms: Option<u64>,
     /// The current idle transition completed work, independently of who has viewed it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub completion_seq: Option<u64>,
