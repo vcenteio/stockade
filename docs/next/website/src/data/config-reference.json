@@ -848,6 +848,12 @@
           "description": "Switch the agent panel between all spaces and the focused one."
         },
         {
+          "key": "keys.toggle_agent_pin",
+          "type": "keybinding",
+          "default": "unset",
+          "description": "Pin the focused agent to the top of the agent panel, or unpin it. Unset by default."
+        },
+        {
           "key": "keys.indexed.tabs",
           "type": "string",
           "default": "unset",

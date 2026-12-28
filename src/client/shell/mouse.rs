@@ -1843,6 +1843,10 @@ impl ClientShellState {
                     outcome.repaint = true;
                     return;
                 }
+                if self.open_agent_context_menu(point) {
+                    outcome.repaint = true;
+                    return;
+                }
                 let tab_id = self
                     .hits
                     .tabs

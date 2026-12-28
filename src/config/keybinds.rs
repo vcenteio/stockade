@@ -404,6 +404,7 @@ pub struct Keybinds {
     pub resize_pane_right: ActionKeybinds,
     pub toggle_sidebar: ActionKeybinds,
     pub toggle_agent_panel_scope: ActionKeybinds,
+    pub toggle_agent_pin: ActionKeybinds,
     pub custom_commands: Vec<CustomCommandKeybind>,
 }
 
@@ -588,6 +589,7 @@ impl Config {
             resize_pane_right: empty_action!(),
             toggle_sidebar: empty_action!(),
             toggle_agent_panel_scope: empty_action!(),
+            toggle_agent_pin: empty_action!(),
             custom_commands: Vec::new(),
         };
 
@@ -741,6 +743,7 @@ impl Config {
                 toggle_agent_panel_scope,
                 source
             );
+            apply_action!(keybinds.toggle_agent_pin, toggle_agent_pin, source);
 
             if source == field_source!(indexed) {
                 append_legacy_indexed_bindings(

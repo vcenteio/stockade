@@ -6,6 +6,10 @@ impl ClientContextMenuOverlay {
 
         let item = |label, action| ClientContextMenuItem { label, action };
         match &self.target {
+            ClientContextMenuTarget::Agent { pinned, .. } => vec![item(
+                if *pinned { "Unpin" } else { "Pin to top" },
+                Action::ToggleAgentPin,
+            )],
             ClientContextMenuTarget::Workspace { is_git: false, .. } => {
                 vec![item("Rename", Action::Rename), item("Close", Action::Close)]
             }
@@ -192,6 +196,11 @@ impl ClientShellState {
             return;
         };
         match menu.target {
+            ClientContextMenuTarget::Agent {
+                endpoint_id,
+                pane_id,
+                ..
+            } => self.toggle_agent_pin(endpoint_id, pane_id, outcome),
             ClientContextMenuTarget::Workspace {
                 workspace_id,
                 close_group,

@@ -27,7 +27,7 @@ pub(super) struct AgentRow {
 impl AgentRow {
     pub(super) fn placed(mut self, placement: AgentPlacement) -> Self {
         self.placement = placement;
-        if placement.compact() {
+        if placement.compact {
             self.rows.truncate(1);
         }
         self
@@ -37,7 +37,8 @@ impl AgentRow {
 /// Agents in panel order, including those a collapsed section leaves out.
 pub(super) fn placed_agent_pane_ids(
     snapshot: &ClientShellSnapshot,
-    options: AgentListOptions,
+    endpoint_id: &ClientEndpointId,
+    options: AgentListOptions<'_>,
 ) -> Vec<(String, AgentPlacement)> {
     if snapshot.agent_view_label.is_some() {
         return snapshot
@@ -59,7 +60,12 @@ pub(super) fn placed_agent_pane_ids(
             options.scope == AgentPanelScopeConfig::All
                 || snapshot.focused_workspace_id.as_deref() == Some(agent.workspace_id.as_str())
         })
-        .map(|agent| (agent, options.place(agent, agent.focused, false)))
+        .map(|agent| {
+            (
+                agent,
+                options.place(endpoint_id, agent, agent.focused, false),
+            )
+        })
         .collect::<Vec<_>>();
     match options.sort {
         crate::config::AgentPanelSortConfig::Spaces => {}
@@ -73,6 +79,7 @@ pub(super) fn placed_agent_pane_ids(
             (placement.section, std::cmp::Reverse(agent.state_change_seq))
         }),
     }
+    agents.sort_by_key(|(agent, _)| options.pin_order(endpoint_id, &agent.pane_id));
     agents
         .into_iter()
         .map(|(agent, placement)| (agent.pane_id.clone(), placement))
@@ -82,9 +89,10 @@ pub(super) fn placed_agent_pane_ids(
 /// Agents the panel lists, in the order the agent keys follow.
 pub(super) fn ordered_agent_pane_ids(
     snapshot: &ClientShellSnapshot,
-    options: AgentListOptions,
+    endpoint_id: &ClientEndpointId,
+    options: AgentListOptions<'_>,
 ) -> Vec<String> {
-    placed_agent_pane_ids(snapshot, options)
+    placed_agent_pane_ids(snapshot, endpoint_id, options)
         .into_iter()
         .filter(|(_, placement)| !placement.hidden)
         .map(|(pane_id, _)| pane_id)
@@ -95,6 +103,7 @@ pub(super) fn render_agent_panel(
     buffer: &mut Buffer,
     area: Rect,
     snapshot: &ClientShellSnapshot,
+    endpoint_id: &ClientEndpointId,
     config: &ClientShellConfig,
     agent_scroll: &mut usize,
     hits: &mut ShellHitMap,
@@ -109,7 +118,9 @@ pub(super) fn render_agent_panel(
         return;
     }
 
-    let rows = with_section_headers(agent_rows(snapshot, config, None), |row| row.placement);
+    let rows = with_section_headers(agent_rows(snapshot, endpoint_id, config, None), |row| {
+        row.placement
+    });
     render_agent_list(
         buffer,
         area,
@@ -355,10 +366,11 @@ pub(super) fn agent_list_geometry<T>(
 
 pub(super) fn agent_rows(
     snapshot: &ClientShellSnapshot,
+    endpoint_id: &ClientEndpointId,
     config: &ClientShellConfig,
     machine: Option<&str>,
 ) -> Vec<AgentRow> {
-    placed_agent_pane_ids(snapshot, config.agent_list())
+    placed_agent_pane_ids(snapshot, endpoint_id, config.agent_list())
         .into_iter()
         .filter_map(|(pane_id, placement)| {
             Some(agent_row(snapshot, &pane_id, config, machine)?.placed(placement))
@@ -542,7 +554,7 @@ pub(super) fn render_agent_row(
     } else {
         row.rows.clone()
     };
-    let reserved = if row.placement.compact() {
+    let reserved = if row.placement.compact {
         buffer.set_style(rect, row_style);
         render_compact_trailing(buffer, rect, row, row_style, config)
     } else {

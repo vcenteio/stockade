@@ -193,6 +193,10 @@ pub(crate) fn keybind_help_groups(
                     binding_label(&keybinds.toggle_agent_panel_scope),
                     "agents: all / this space",
                 ),
+                entry(
+                    binding_label(&keybinds.toggle_agent_pin),
+                    "pin / unpin agent",
+                ),
                 entry(binding_label(&keybinds.focus_pane_left), "focus pane left"),
                 entry(binding_label(&keybinds.focus_pane_down), "focus pane down"),
                 entry(binding_label(&keybinds.focus_pane_up), "focus pane up"),

@@ -27,6 +27,7 @@ pub(crate) struct ClientShellConfig {
     pub(super) agent_panel_scope: crate::config::AgentPanelScopeConfig,
     /// Chosen in the panel and saved per client; it has no config file setting.
     pub(super) idle_agents_expanded: bool,
+    pub(super) agent_pins: Vec<super::agent_sections::AgentPin>,
     pub(super) status_indicators: crate::config::StatusIndicatorStyle,
     pub(super) sound_enabled: bool,
     pub(super) toast_delivery: crate::config::ToastDelivery,
@@ -531,10 +532,16 @@ pub(super) enum ClientContextMenuAction {
     Zoom,
     ToggleRightClickPassthrough,
     ClosePane,
+    ToggleAgentPin,
 }
 
 #[derive(Debug)]
 pub(super) enum ClientContextMenuTarget {
+    Agent {
+        endpoint_id: ClientEndpointId,
+        pane_id: String,
+        pinned: bool,
+    },
     Workspace {
         workspace_id: String,
         is_git: bool,
@@ -1031,6 +1038,11 @@ impl ClientShellState {
             config.agent_panel_scope = scope;
         }
         config.idle_agents_expanded = preferences.idle_agents_expanded;
+        config.agent_pins = preferences
+            .pinned_agents
+            .into_iter()
+            .filter_map(super::agent_sections::AgentPin::from_preference)
+            .collect();
         let mut remote_collapsed_groups = HashMap::<ClientEndpointId, HashSet<String>>::new();
         for saved in preferences.remote_collapsed_groups {
             let Ok(profile_id) = crate::client::endpoint::ProfileId::parse(saved.profile_id) else {
