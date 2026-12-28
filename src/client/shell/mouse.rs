@@ -2023,15 +2023,7 @@ impl ClientShellState {
                     return;
                 }
                 if super::contains(self.hits.agent_sort_toggle, point) {
-                    let sort = match self.config.agent_panel_sort {
-                        crate::config::AgentPanelSortConfig::Spaces => {
-                            crate::config::AgentPanelSortConfig::Priority
-                        }
-                        crate::config::AgentPanelSortConfig::Priority => {
-                            crate::config::AgentPanelSortConfig::Spaces
-                        }
-                    };
-                    self.config.agent_panel_sort = sort;
+                    self.config.agent_panel_sort = self.config.agent_panel_sort.next();
                     self.agent_panel_sort_manual = true;
                     self.agent_scroll = 0;
                     self.persist_chrome_preferences(outcome);
@@ -2040,6 +2032,10 @@ impl ClientShellState {
                 }
                 if super::contains(self.hits.agent_scope_toggle, point) {
                     self.toggle_agent_panel_scope(outcome);
+                    return;
+                }
+                if super::contains(self.hits.idle_agents_toggle, point) {
+                    self.toggle_idle_agents(outcome);
                     return;
                 }
                 if self.handle_endpoint_machine_click(point, outcome) {

@@ -90,6 +90,7 @@ impl ClientShellState {
             agent_panel_scope: self
                 .agent_panel_scope_manual
                 .then_some(self.config.agent_panel_scope),
+            idle_agents_expanded: self.config.idle_agents_expanded,
             collapsed_groups,
             remote_collapsed_groups,
         };
@@ -155,6 +156,7 @@ impl ClientShellConfig {
             agents: config.ui.sidebar.agents.clone(),
             agent_panel_sort: config.ui.agent_panel_sort,
             agent_panel_scope: config.ui.agent_panel_scope,
+            idle_agents_expanded: false,
             status_indicators: config.ui.status_indicators,
             sound_enabled: config.ui.sound.enabled,
             toast_delivery: config.ui.toast.delivery,

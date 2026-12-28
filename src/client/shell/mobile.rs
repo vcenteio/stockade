@@ -613,9 +613,12 @@ fn mobile_items(
     let agents = super::aggregate_navigation::aggregate_agent_rows(
         endpoints,
         active_endpoint_id,
-        config.agent_panel_sort,
         // The mobile switcher is how other spaces are reached, so it always lists everything.
-        crate::config::AgentPanelScopeConfig::All,
+        super::agent_sections::AgentListOptions {
+            scope: crate::config::AgentPanelScopeConfig::All,
+            idle_expanded: true,
+            ..config.agent_list()
+        },
     );
     let agent_view_label = snapshot.agent_view_label.as_deref();
     if !agents.is_empty() || agent_view_label.is_some() {

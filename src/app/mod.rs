@@ -214,7 +214,9 @@ fn agent_panel_sort_from_config(
 ) -> state::AgentPanelSort {
     match sort {
         crate::config::AgentPanelSortConfig::Spaces => state::AgentPanelSort::Spaces,
-        crate::config::AgentPanelSortConfig::Priority => state::AgentPanelSort::Priority,
+        // Sections are drawn by the client; the server only knows the order behind them.
+        crate::config::AgentPanelSortConfig::Priority
+        | crate::config::AgentPanelSortConfig::Urgency => state::AgentPanelSort::Priority,
     }
 }
 

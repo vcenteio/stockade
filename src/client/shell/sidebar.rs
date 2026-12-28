@@ -127,11 +127,28 @@ pub(crate) fn render_collapsed_sidebar(
         detail_area.width,
         detail_area.height.saturating_sub(1),
     );
-    for (index, pane_id) in
-        super::ordered_agent_pane_ids(snapshot, config.agent_panel_sort, config.agent_panel_scope)
+    let (listed, hidden): (Vec<_>, Vec<_>) =
+        super::super::agent_sidebar::placed_agent_pane_ids(snapshot, config.agent_list())
             .into_iter()
-            .take(detail_content.height as usize)
-            .enumerate()
+            .partition(|(_, placement)| !placement.hidden);
+    if listed.len() < detail_content.height as usize {
+        super::super::agent_sections::render_hidden_idle_count(
+            buffer,
+            Rect::new(
+                detail_content.x,
+                detail_content.y + listed.len() as u16,
+                detail_content.width,
+                1,
+            ),
+            hidden.len(),
+            config,
+            hits,
+        );
+    }
+    for (index, (pane_id, _)) in listed
+        .into_iter()
+        .take(detail_content.height as usize)
+        .enumerate()
     {
         let Some(agent) = snapshot
             .agents

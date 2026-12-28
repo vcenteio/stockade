@@ -1,5 +1,6 @@
 //! Endpoint-qualified rows shared by aggregate navigation surfaces.
 
+use super::agent_sections::{AgentListOptions, AgentPlacement};
 use super::*;
 use crate::protocol::ClientShellAgent;
 
@@ -46,6 +47,7 @@ pub(super) struct AggregateAgentRow<'a> {
     pub(super) endpoint: CachedEndpointSnapshot<'a>,
     pub(super) agent: &'a ClientShellAgent,
     pub(super) recency: u64,
+    pub(super) placement: AgentPlacement,
 }
 
 pub(super) struct AggregateAgentTarget {
@@ -56,8 +58,7 @@ pub(super) struct AggregateAgentTarget {
 pub(super) fn aggregate_agent_rows<'a>(
     endpoints: &'a [ClientShellEndpoint],
     active_endpoint_id: &ClientEndpointId,
-    sort: crate::config::AgentPanelSortConfig,
-    scope: crate::config::AgentPanelScopeConfig,
+    mut options: AgentListOptions,
 ) -> Vec<AggregateAgentRow<'a>> {
     let active_index = endpoints
         .iter()
@@ -81,6 +82,14 @@ pub(super) fn aggregate_agent_rows<'a>(
         }
     });
 
+    if matches!(active_view, Some(Ok(Some(_))))
+        || active_index
+            .and_then(|index| endpoints[index].snapshot.as_deref())
+            .is_some_and(|snapshot| snapshot.agent_view_label.is_some())
+    {
+        options = options.without_sections();
+    }
+
     if let Some(Ok(view)) = active_view {
         let mut rows = cached_endpoint_snapshots(endpoints)
             .flat_map(|endpoint| {
@@ -96,6 +105,7 @@ pub(super) fn aggregate_agent_rows<'a>(
                             .unwrap_or_default(),
                         endpoint,
                         agent,
+                        placement: AgentPlacement::UNSORTED,
                     })
             })
             .collect::<Vec<_>>();
@@ -127,8 +137,8 @@ pub(super) fn aggregate_agent_rows<'a>(
                 return rows;
             }
         }
-        retain_scope(&mut rows, active_endpoint_id, scope);
-        sort_aggregate_rows(&mut rows, sort);
+        retain_scope(&mut rows, active_endpoint_id, options.scope);
+        sort_aggregate_rows(&mut rows, active_endpoint_id, options);
         return rows;
     }
 
@@ -136,8 +146,10 @@ pub(super) fn aggregate_agent_rows<'a>(
         .flat_map(|endpoint| {
             super::agent_sidebar::ordered_agent_pane_ids(
                 endpoint.snapshot,
-                sort,
-                crate::config::AgentPanelScopeConfig::All,
+                AgentListOptions {
+                    scope: crate::config::AgentPanelScopeConfig::All,
+                    ..options.without_sections()
+                },
             )
             .into_iter()
             .filter_map(move |pane_id| {
@@ -154,12 +166,13 @@ pub(super) fn aggregate_agent_rows<'a>(
                         .unwrap_or_default(),
                     endpoint,
                     agent,
+                    placement: AgentPlacement::UNSORTED,
                 })
             })
         })
         .collect::<Vec<_>>();
-    retain_scope(&mut rows, active_endpoint_id, scope);
-    sort_aggregate_rows(&mut rows, sort);
+    retain_scope(&mut rows, active_endpoint_id, options.scope);
+    sort_aggregate_rows(&mut rows, active_endpoint_id, options);
     rows
 }
 
@@ -188,16 +201,25 @@ fn retain_scope(
 
 fn sort_aggregate_rows(
     rows: &mut [AggregateAgentRow<'_>],
-    sort: crate::config::AgentPanelSortConfig,
+    active_endpoint_id: &ClientEndpointId,
+    options: AgentListOptions,
 ) {
-    if sort == crate::config::AgentPanelSortConfig::Priority {
-        rows.sort_by_key(|row| {
+    for row in rows.iter_mut() {
+        let focused = row.agent.focused && row.endpoint.endpoint_id == active_endpoint_id;
+        row.placement = options.place(row.agent, focused, row.endpoint.stale());
+    }
+    match options.sort {
+        crate::config::AgentPanelSortConfig::Spaces => {}
+        crate::config::AgentPanelSortConfig::Priority => rows.sort_by_key(|row| {
             (
                 row.endpoint.stale(),
                 std::cmp::Reverse(status_priority(row.agent.agent_status)),
                 std::cmp::Reverse(row.recency),
             )
-        });
+        }),
+        crate::config::AgentPanelSortConfig::Urgency => {
+            rows.sort_by_key(|row| (row.placement.section, std::cmp::Reverse(row.recency)))
+        }
     }
 }
 
@@ -293,12 +315,11 @@ impl crate::agent_view_eval::AgentViewEntry for ClientAgentViewEntry<'_> {
 pub(super) fn online_agent_targets(
     endpoints: &[ClientShellEndpoint],
     active_endpoint_id: &ClientEndpointId,
-    sort: crate::config::AgentPanelSortConfig,
-    scope: crate::config::AgentPanelScopeConfig,
+    options: AgentListOptions,
 ) -> Vec<AggregateAgentTarget> {
-    aggregate_agent_rows(endpoints, active_endpoint_id, sort, scope)
+    aggregate_agent_rows(endpoints, active_endpoint_id, options)
         .into_iter()
-        .filter(|row| !row.endpoint.stale())
+        .filter(|row| !row.endpoint.stale() && !row.placement.hidden)
         .map(|row| AggregateAgentTarget {
             endpoint_id: row.endpoint.endpoint_id.clone(),
             pane_id: row.agent.pane_id.clone(),

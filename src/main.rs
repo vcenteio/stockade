@@ -337,6 +337,7 @@ const DEFAULT_CONFIG: &str = r##"# stockade configuration
 
 # Agent panel ordering: "spaces" (grouped by space) or "priority" (attention queue).
 # "workspaces" is accepted as an alias for "spaces".
+# "urgency" splits the agents into sections: needs you, done, working, waiting and idle.
 # agent_panel_sort = "spaces"
 
 # Agents listed in the panel: "all" or "current" (only the focused space).

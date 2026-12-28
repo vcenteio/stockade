@@ -25,6 +25,8 @@ pub(crate) struct ClientShellConfig {
     pub(super) agents: crate::config::AgentsSidebarConfig,
     pub(super) agent_panel_sort: crate::config::AgentPanelSortConfig,
     pub(super) agent_panel_scope: crate::config::AgentPanelScopeConfig,
+    /// Chosen in the panel and saved per client; it has no config file setting.
+    pub(super) idle_agents_expanded: bool,
     pub(super) status_indicators: crate::config::StatusIndicatorStyle,
     pub(super) sound_enabled: bool,
     pub(super) toast_delivery: crate::config::ToastDelivery,
@@ -102,6 +104,7 @@ pub(super) struct ShellHitMap {
     pub(super) agent_max_scroll: usize,
     pub(super) agent_sort_toggle: Rect,
     pub(super) agent_scope_toggle: Rect,
+    pub(super) idle_agents_toggle: Rect,
     pub(super) sidebar_divider: Rect,
     pub(super) sidebar_section_divider: Rect,
     pub(super) sidebar_toggle: Rect,
@@ -1027,6 +1030,7 @@ impl ClientShellState {
         if let Some(scope) = preferences.agent_panel_scope {
             config.agent_panel_scope = scope;
         }
+        config.idle_agents_expanded = preferences.idle_agents_expanded;
         let mut remote_collapsed_groups = HashMap::<ClientEndpointId, HashSet<String>>::new();
         for saved in preferences.remote_collapsed_groups {
             let Ok(profile_id) = crate::client::endpoint::ProfileId::parse(saved.profile_id) else {

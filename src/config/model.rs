@@ -99,6 +99,17 @@ pub enum AgentPanelSortConfig {
     #[serde(alias = "workspaces")]
     Spaces,
     Priority,
+    Urgency,
+}
+
+impl AgentPanelSortConfig {
+    pub fn next(self) -> Self {
+        match self {
+            Self::Spaces => Self::Priority,
+            Self::Priority => Self::Urgency,
+            Self::Urgency => Self::Spaces,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize, Default)]
@@ -1007,7 +1018,8 @@ pub struct UiConfig {
     /// Format for the outer terminal window title. Empty leaves the title alone.
     /// Default: "{hostname}: {workspace}".
     pub window_title: String,
-    /// Agent sidebar ordering. Saved values are "spaces" or "priority". Default: "spaces".
+    /// Agent sidebar ordering. Saved values are "spaces", "priority" or "urgency" (split into
+    /// sections). Default: "spaces".
     pub agent_panel_sort: AgentPanelSortConfig,
     /// Agents listed in the sidebar. Saved values are "all" or "current" (the focused space).
     /// Default: "all".

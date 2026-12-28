@@ -246,6 +246,7 @@ fn surface_with_popup() -> PaneSurfaceFrame {
 }
 
 mod agent_scope;
+mod agent_sections;
 mod agents_worktrees_notifications;
 mod chrome_context;
 mod close_pane;

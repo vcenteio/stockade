@@ -1,3 +1,4 @@
+use super::agent_sections::AgentListItem;
 use super::render::put_text;
 use super::*;
 
@@ -9,7 +10,18 @@ pub(super) fn render_collapsed(
     config: &ClientShellConfig,
     hits: &mut ShellHitMap,
 ) {
-    let rows = agent_rows(endpoints, active_endpoint_id, config);
+    let (rows, hidden): (Vec<_>, Vec<_>) = agent_rows(endpoints, active_endpoint_id, config)
+        .into_iter()
+        .partition(|row| !row.agent.placement.hidden);
+    if rows.len() < area.height as usize {
+        super::agent_sections::render_hidden_idle_count(
+            buffer,
+            Rect::new(area.x, area.y + rows.len() as u16, area.width, 1),
+            hidden.len(),
+            config,
+            hits,
+        );
+    }
     for (index, row) in rows.into_iter().take(area.height as usize).enumerate() {
         let rect = Rect::new(area.x, area.y + index as u16, area.width, 1);
         if row.agent.focused {
@@ -58,7 +70,7 @@ pub(super) fn render_expanded(
     ) {
         return;
     }
-    let rows = agent_rows(endpoints, active_endpoint_id, config);
+    let rows = agent_list(endpoints, active_endpoint_id, config);
     super::agent_sidebar::render_agent_list(
         buffer,
         area,
@@ -94,21 +106,18 @@ impl ClientShellState {
         if body_height == 0 {
             return;
         }
-        let rows = agent_rows(&self.endpoints, &self.active_endpoint_id, &self.config);
-        let Some(target) = rows
-            .iter()
-            .position(|row| &row.endpoint_id == endpoint_id && row.agent.pane_id == pane_id)
-        else {
+        let rows = agent_list(&self.endpoints, &self.active_endpoint_id, &self.config);
+        let Some(target) = rows.iter().position(|item| {
+            matches!(item, AgentListItem::Agent(row)
+                    if &row.endpoint_id == endpoint_id && row.agent.pane_id == pane_id)
+        }) else {
             return;
         };
-        let heights = rows
-            .iter()
-            .map(|row| row.agent.rows.len().max(1).min(u16::MAX as usize) as u16)
-            .collect::<Vec<_>>();
-        let mut gaps = vec![self.config.agents.row_gap; rows.len()];
-        if let Some(last) = gaps.last_mut() {
-            *last = 0;
-        }
+        let (heights, gaps) = super::agent_sidebar::agent_list_geometry(
+            &rows,
+            |row| row.agent.rows.len(),
+            &self.config,
+        );
         self.agent_scroll = super::scroll::list_scroll_start_to_reveal(
             &heights,
             &gaps,
@@ -124,6 +133,17 @@ struct EndpointAgentRow {
     machine_label: String,
     stale: bool,
     agent: super::agent_sidebar::AgentRow,
+}
+
+fn agent_list(
+    endpoints: &[ClientShellEndpoint],
+    active_endpoint_id: &ClientEndpointId,
+    config: &ClientShellConfig,
+) -> Vec<AgentListItem<EndpointAgentRow>> {
+    super::agent_sections::with_section_headers(
+        agent_rows(endpoints, active_endpoint_id, config),
+        |row| row.agent.placement,
+    )
 }
 
 fn agent_rows(
@@ -156,8 +176,7 @@ fn agent_rows(
     super::aggregate_navigation::aggregate_agent_rows(
         endpoints,
         active_endpoint_id,
-        config.agent_panel_sort,
-        config.agent_panel_scope,
+        config.agent_list(),
     )
     .into_iter()
     .filter_map(|row| {
@@ -168,7 +187,7 @@ fn agent_rows(
             endpoint_id: row.endpoint.endpoint_id.clone(),
             machine_label: row.endpoint.label.to_owned(),
             stale: row.endpoint.stale(),
-            agent,
+            agent: agent.placed(row.placement),
         })
     })
     .collect()
