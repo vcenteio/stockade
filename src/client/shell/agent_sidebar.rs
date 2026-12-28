@@ -9,6 +9,7 @@ use ratatui::{
 };
 
 use super::*;
+use crate::config::AgentPanelScopeConfig;
 
 pub(super) struct AgentRow {
     pub(super) pane_id: String,
@@ -20,6 +21,7 @@ pub(super) struct AgentRow {
 pub(super) fn ordered_agent_pane_ids(
     snapshot: &ClientShellSnapshot,
     sort: crate::config::AgentPanelSortConfig,
+    scope: crate::config::AgentPanelScopeConfig,
 ) -> Vec<String> {
     if snapshot.agent_view_label.is_some() {
         return snapshot
@@ -34,7 +36,14 @@ pub(super) fn ordered_agent_pane_ids(
             .cloned()
             .collect();
     }
-    let mut agents = snapshot.agents.iter().collect::<Vec<_>>();
+    let mut agents = snapshot
+        .agents
+        .iter()
+        .filter(|agent| {
+            scope == crate::config::AgentPanelScopeConfig::All
+                || snapshot.focused_workspace_id.as_deref() == Some(agent.workspace_id.as_str())
+        })
+        .collect::<Vec<_>>();
     if sort == crate::config::AgentPanelSortConfig::Priority {
         agents.sort_by_key(|agent| {
             (
@@ -72,10 +81,7 @@ pub(super) fn render_agent_panel(
         buffer,
         area,
         &rows,
-        snapshot
-            .agent_view_label
-            .as_ref()
-            .map(|_| " no matching agents"),
+        empty_agent_panel_message(snapshot.agent_view_label.as_deref(), config),
         config,
         agent_scroll,
         hits,
@@ -108,16 +114,6 @@ pub(super) fn render_agent_panel_header(
     if area.height < 2 {
         return false;
     }
-    put_text(
-        buffer,
-        area.x,
-        area.y + 1,
-        area.width,
-        " agents",
-        Style::default()
-            .fg(config.palette.overlay0)
-            .add_modifier(Modifier::BOLD),
-    );
     let sort_label = agent_view_label.unwrap_or(match config.agent_panel_sort {
         crate::config::AgentPanelSortConfig::Spaces => "grouped",
         crate::config::AgentPanelSortConfig::Priority => "priority",
@@ -134,6 +130,13 @@ pub(super) fn render_agent_panel_header(
     } else {
         Rect::default()
     };
+    render_agent_scope(
+        buffer,
+        Rect::new(area.x, area.y + 1, area.width - sort_width, 1),
+        agent_view_label.is_none(),
+        config,
+        hits,
+    );
     put_text(
         buffer,
         sort_rect.x,
@@ -149,6 +152,81 @@ pub(super) fn render_agent_panel_header(
             .add_modifier(Modifier::BOLD),
     );
     true
+}
+
+/// Panel title, which also shows and toggles whether other spaces are listed.
+fn render_agent_scope(
+    buffer: &mut Buffer,
+    area: Rect,
+    selectable: bool,
+    config: &ClientShellConfig,
+    hits: &mut ShellHitMap,
+) {
+    const TITLE: &str = " agents";
+    let scoped = selectable && config.agent_panel_scope == AgentPanelScopeConfig::Current;
+    let title = Style::default().add_modifier(Modifier::BOLD);
+    let scope = match config.agent_panel_scope {
+        AgentPanelScopeConfig::All => " · all",
+        AgentPanelScopeConfig::Current => " · space",
+    };
+    let title_width = display_width(TITLE);
+    let full_width = title_width + display_width(scope);
+    // Leave a blank column before the sort label; a narrow panel keeps the colour only.
+    let shows_scope = selectable && full_width < area.width as usize;
+    let color = |active: bool| {
+        if active {
+            config.palette.accent
+        } else {
+            config.palette.overlay0
+        }
+    };
+    put_text(
+        buffer,
+        area.x,
+        area.y,
+        area.width,
+        TITLE,
+        title.fg(color(scoped && !shows_scope)),
+    );
+    if shows_scope {
+        put_text(
+            buffer,
+            area.x + title_width as u16,
+            area.y,
+            area.width - title_width as u16,
+            scope,
+            title.fg(color(scoped)),
+        );
+    }
+    hits.agent_scope_toggle = if config.mouse_capture && selectable {
+        let width = if shows_scope { full_width } else { title_width };
+        Rect::new(area.x, area.y, (width as u16).min(area.width), 1)
+    } else {
+        Rect::default()
+    };
+}
+
+pub(super) fn empty_agent_panel_message(
+    agent_view_label: Option<&str>,
+    config: &ClientShellConfig,
+) -> Option<&'static str> {
+    if agent_view_label.is_some() {
+        Some(" no matching agents")
+    } else if config.agent_panel_scope == AgentPanelScopeConfig::Current {
+        Some(" no agents in this space")
+    } else {
+        None
+    }
+}
+
+impl ClientShellState {
+    pub(super) fn toggle_agent_panel_scope(&mut self, outcome: &mut ClientShellInput) {
+        self.config.agent_panel_scope = self.config.agent_panel_scope.toggled();
+        self.agent_panel_scope_manual = true;
+        self.agent_scroll = 0;
+        self.persist_chrome_preferences(outcome);
+        outcome.repaint = true;
+    }
 }
 
 pub(super) fn render_agent_list<T>(
@@ -239,7 +317,7 @@ pub(super) fn agent_rows(
     config: &ClientShellConfig,
     machine: Option<&str>,
 ) -> Vec<AgentRow> {
-    ordered_agent_pane_ids(snapshot, config.agent_panel_sort)
+    ordered_agent_pane_ids(snapshot, config.agent_panel_sort, config.agent_panel_scope)
         .into_iter()
         .filter_map(|pane_id| agent_row(snapshot, &pane_id, config, machine))
         .collect()

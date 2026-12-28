@@ -57,6 +57,7 @@ pub(super) fn aggregate_agent_rows<'a>(
     endpoints: &'a [ClientShellEndpoint],
     active_endpoint_id: &ClientEndpointId,
     sort: crate::config::AgentPanelSortConfig,
+    scope: crate::config::AgentPanelScopeConfig,
 ) -> Vec<AggregateAgentRow<'a>> {
     let active_index = endpoints
         .iter()
@@ -126,34 +127,63 @@ pub(super) fn aggregate_agent_rows<'a>(
                 return rows;
             }
         }
+        retain_scope(&mut rows, active_endpoint_id, scope);
         sort_aggregate_rows(&mut rows, sort);
         return rows;
     }
 
     let mut rows = cached_endpoint_snapshots(endpoints)
         .flat_map(|endpoint| {
-            super::agent_sidebar::ordered_agent_pane_ids(endpoint.snapshot, sort)
-                .into_iter()
-                .filter_map(move |pane_id| {
-                    let agent = endpoint
-                        .snapshot
-                        .agents
-                        .iter()
-                        .find(|agent| agent.pane_id == pane_id)?;
-                    Some(AggregateAgentRow {
-                        recency: endpoint
-                            .agent_recency
-                            .get(&pane_id)
-                            .copied()
-                            .unwrap_or_default(),
-                        endpoint,
-                        agent,
-                    })
+            super::agent_sidebar::ordered_agent_pane_ids(
+                endpoint.snapshot,
+                sort,
+                crate::config::AgentPanelScopeConfig::All,
+            )
+            .into_iter()
+            .filter_map(move |pane_id| {
+                let agent = endpoint
+                    .snapshot
+                    .agents
+                    .iter()
+                    .find(|agent| agent.pane_id == pane_id)?;
+                Some(AggregateAgentRow {
+                    recency: endpoint
+                        .agent_recency
+                        .get(&pane_id)
+                        .copied()
+                        .unwrap_or_default(),
+                    endpoint,
+                    agent,
                 })
+            })
         })
         .collect::<Vec<_>>();
+    retain_scope(&mut rows, active_endpoint_id, scope);
     sort_aggregate_rows(&mut rows, sort);
     rows
+}
+
+/// Keep the focused space of the active endpoint. A view set through the API already
+/// chose its agents, so it wins over the panel's own scope.
+fn retain_scope(
+    rows: &mut Vec<AggregateAgentRow<'_>>,
+    active_endpoint_id: &ClientEndpointId,
+    scope: crate::config::AgentPanelScopeConfig,
+) {
+    if scope == crate::config::AgentPanelScopeConfig::All {
+        return;
+    }
+    if rows.iter().any(|row| {
+        row.endpoint.endpoint_id == active_endpoint_id
+            && row.endpoint.snapshot.agent_view_label.is_some()
+    }) {
+        return;
+    }
+    rows.retain(|row| {
+        row.endpoint.endpoint_id == active_endpoint_id
+            && row.endpoint.snapshot.focused_workspace_id.as_deref()
+                == Some(row.agent.workspace_id.as_str())
+    });
 }
 
 fn sort_aggregate_rows(
@@ -264,8 +294,9 @@ pub(super) fn online_agent_targets(
     endpoints: &[ClientShellEndpoint],
     active_endpoint_id: &ClientEndpointId,
     sort: crate::config::AgentPanelSortConfig,
+    scope: crate::config::AgentPanelScopeConfig,
 ) -> Vec<AggregateAgentTarget> {
-    aggregate_agent_rows(endpoints, active_endpoint_id, sort)
+    aggregate_agent_rows(endpoints, active_endpoint_id, sort, scope)
         .into_iter()
         .filter(|row| !row.endpoint.stale())
         .map(|row| AggregateAgentTarget {
