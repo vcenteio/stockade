@@ -49,7 +49,10 @@ const CLAUDE_HOOK_ASSET: &str = if cfg!(windows) {
 } else {
     include_str!("assets/claude/herdr-agent-state.sh")
 };
-const CLAUDE_INTEGRATION_VERSION: u32 = 11;
+/// Installed beside the session hook; `CLAUDE_INTEGRATION_VERSION` covers both files.
+const CLAUDE_JOBS_HOOK_INSTALL_NAME: &str = "stockade-background-jobs.sh";
+const CLAUDE_JOBS_HOOK_ASSET: &str = include_str!("assets/claude/background-jobs.sh");
+const CLAUDE_INTEGRATION_VERSION: u32 = 12;
 const CODEX_HOOK_INSTALL_NAME: &str = if cfg!(windows) {
     "stockade-agent-state.ps1"
 } else {

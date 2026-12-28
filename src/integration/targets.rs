@@ -145,6 +145,18 @@ pub(crate) fn install_claude() -> io::Result<ClaudeInstallPaths> {
         "{}".to_string()
     };
     let updated_settings = install_claude_settings(&existing_settings, &settings_path, &hook_path)?;
+    let updated_settings = if cfg!(windows) {
+        updated_settings
+    } else {
+        let jobs_hook_path = hooks_dir.join(super::CLAUDE_JOBS_HOOK_INSTALL_NAME);
+        fs::write(&jobs_hook_path, super::CLAUDE_JOBS_HOOK_ASSET)?;
+        make_executable(&jobs_hook_path)?;
+        super::claude_settings::background_jobs::install(
+            &updated_settings,
+            &settings_path,
+            &jobs_hook_path,
+        )?
+    };
     remove_legacy_bash_hook_file(&hook_path)?;
 
     if updated_settings != existing_settings {
@@ -576,6 +588,7 @@ pub(crate) fn uninstall_claude() -> io::Result<ClaudeUninstallResult> {
     let dir = claude_dir()?;
     check_config_targets(&dir, &["settings.json"])?;
     let hook_path = dir.join("hooks").join(CLAUDE_HOOK_INSTALL_NAME);
+    let jobs_hook_path = dir.join("hooks").join(super::CLAUDE_JOBS_HOOK_INSTALL_NAME);
     let settings_path = dir.join("settings.json");
     let mut updated_settings = false;
 
@@ -583,14 +596,20 @@ pub(crate) fn uninstall_claude() -> io::Result<ClaudeUninstallResult> {
         let existing_settings = fs::read_to_string(&settings_path)?;
         let new_settings =
             uninstall_claude_settings(&existing_settings, &settings_path, &hook_path)?;
+        let new_settings = super::claude_settings::background_jobs::uninstall(
+            &new_settings,
+            &settings_path,
+            &jobs_hook_path,
+        )?;
         updated_settings = new_settings != existing_settings;
         if updated_settings {
             write_config(&settings_path, new_settings)?;
         }
     }
 
-    let removed_hook_file =
-        remove_file_if_exists(&hook_path)? | remove_legacy_bash_hook_file(&hook_path)?;
+    let removed_hook_file = remove_file_if_exists(&hook_path)?
+        | remove_file_if_exists(&jobs_hook_path)?
+        | remove_legacy_bash_hook_file(&hook_path)?;
 
     Ok(ClaudeUninstallResult {
         hook_path,
