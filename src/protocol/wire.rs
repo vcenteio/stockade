@@ -1066,6 +1066,14 @@ pub struct ClientShellPane {
     pub right_click_passthrough: bool,
 }
 
+/// Jobs an agent left running, when its integration reports them.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ClientShellBackgroundJobs {
+    pub running: u32,
+    pub waiting: bool,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ClientShellAgent {
     pub pane_id: String,
@@ -1083,6 +1091,8 @@ pub struct ClientShellAgent {
     /// Endpoint clock time of that change; missing from servers that do not report it.
     #[serde(default)]
     pub state_changed_unix_ms: Option<u64>,
+    #[serde(default)]
+    pub background_jobs: ClientShellBackgroundJobs,
     pub state_labels: Vec<(String, String)>,
     pub tokens: Vec<(String, String)>,
     pub focused: bool,

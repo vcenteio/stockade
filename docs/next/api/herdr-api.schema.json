@@ -1695,6 +1695,47 @@
           ],
           "type": "object"
         },
+        "BackgroundJobsTurn": {
+          "oneOf": [
+            {
+              "description": "The agent began a turn. `by_user` is false when it resumed because a job ended.",
+              "properties": {
+                "by_user": {
+                  "type": "boolean"
+                },
+                "phase": {
+                  "const": "started",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "phase",
+                "by_user"
+              ],
+              "type": "object"
+            },
+            {
+              "description": "The agent ended a turn and left these jobs running.",
+              "properties": {
+                "jobs": {
+                  "items": {
+                    "$ref": "#/schemas/request/$defs/ReportedBackgroundJob"
+                  },
+                  "type": "array"
+                },
+                "phase": {
+                  "const": "ended",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "phase",
+                "jobs"
+              ],
+              "type": "object"
+            }
+          ]
+        },
         "ClientShellSurfaceSetParams": {
           "description": "Updates whether the requesting client shell receives and controls pane presentation.",
           "properties": {
@@ -2997,6 +3038,37 @@
           ],
           "type": "object"
         },
+        "PaneReportBackgroundJobsParams": {
+          "properties": {
+            "agent": {
+              "type": "string"
+            },
+            "pane_id": {
+              "type": "string"
+            },
+            "seq": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "source": {
+              "type": "string"
+            },
+            "turn": {
+              "$ref": "#/schemas/request/$defs/BackgroundJobsTurn"
+            }
+          },
+          "required": [
+            "pane_id",
+            "source",
+            "agent",
+            "turn"
+          ],
+          "type": "object"
+        },
         "PaneReportMetadataParams": {
           "properties": {
             "agent": {
@@ -3853,6 +3925,29 @@
           },
           "required": [
             "version"
+          ],
+          "type": "object"
+        },
+        "ReportedBackgroundJob": {
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "label": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "id"
           ],
           "type": "object"
         },
@@ -5980,6 +6075,22 @@
         {
           "properties": {
             "method": {
+              "const": "pane.report_background_jobs",
+              "type": "string"
+            },
+            "params": {
+              "$ref": "#/schemas/request/$defs/PaneReportBackgroundJobsParams"
+            }
+          },
+          "required": [
+            "method",
+            "params"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "method": {
               "const": "pane.clear_agent_authority",
               "type": "string"
             },
@@ -6540,6 +6651,34 @@
     },
     "success_response": {
       "$defs": {
+        "AgentBackgroundJob": {
+          "properties": {
+            "awaited": {
+              "description": "The agent resumes when this job ends. False once the user has sent another message.",
+              "type": "boolean"
+            },
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "label": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "awaited"
+          ],
+          "type": "object"
+        },
         "AgentInfo": {
           "properties": {
             "agent": {
@@ -6560,6 +6699,13 @@
             },
             "agent_status": {
               "$ref": "#/schemas/success_response/$defs/AgentStatus"
+            },
+            "background_jobs": {
+              "description": "Jobs still running when the agent's last turn ended, when its integration reports them.",
+              "items": {
+                "$ref": "#/schemas/success_response/$defs/AgentBackgroundJob"
+              },
+              "type": "array"
             },
             "completion_seq": {
               "description": "The current idle transition completed work, independently of who has viewed it.",
@@ -6621,7 +6767,7 @@
               "type": "integer"
             },
             "state_changed_unix_ms": {
-              "description": "Server clock time of the last state change. Absent until the first one.",
+              "description": "Server clock time when the agent last changed state or began or stopped waiting.\nAbsent until the first change.",
               "format": "uint64",
               "minimum": 0,
               "type": [
@@ -6668,6 +6814,10 @@
                 "pattern": "^[A-Za-z0-9_-]{1,32}$"
               },
               "type": "object"
+            },
+            "waiting": {
+              "description": "The turn is over, but the agent resumes by itself when an awaited job ends.",
+              "type": "boolean"
             },
             "workspace_id": {
               "type": "string"

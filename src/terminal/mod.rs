@@ -1,3 +1,5 @@
+mod background_jobs;
+pub(crate) use background_jobs::BackgroundJobsReport;
 mod history_read;
 mod id;
 mod runtime;

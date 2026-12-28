@@ -1136,6 +1136,7 @@ fn navigator_searches_ancestor_context_and_keeps_split_agents_individually_actio
         agent_status: AgentStatus::Working,
         state_change_seq: 1,
         state_changed_unix_ms: None,
+        background_jobs: Default::default(),
         state_labels: Vec::new(),
         tokens: Vec::new(),
         focused: true,

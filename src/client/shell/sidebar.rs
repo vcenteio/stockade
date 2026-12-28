@@ -161,13 +161,14 @@ pub(crate) fn render_collapsed_sidebar(
                 palette.overlay0
             }),
         );
+        let (mark, mark_color) = agent_status_mark(agent, config);
         put_text(
             buffer,
             rect.x.saturating_add(2),
             rect.y,
             rect.width.saturating_sub(2),
-            status_icon(agent.agent_status, config.status_indicators),
-            Style::default().fg(status_color(agent.agent_status, palette)),
+            mark,
+            Style::default().fg(mark_color),
         );
         hits.agents.push((rect, pane_id));
     }

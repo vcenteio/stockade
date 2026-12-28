@@ -400,6 +400,8 @@ impl App {
             interactive_ready: terminal.managed_agent_interactive_ready(),
             state_change_seq: terminal.last_agent_state_change_seq.unwrap_or(0),
             state_changed_unix_ms: terminal.last_agent_state_change_unix_ms,
+            background_jobs: terminal.background_jobs.jobs().to_vec(),
+            waiting: terminal.background_jobs.waiting(),
             completion_seq: terminal.last_agent_completion_seq,
             cwd: pane.cwd,
             foreground_cwd: pane.foreground_cwd,

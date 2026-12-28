@@ -15,6 +15,7 @@ fn agent(pane_id: &str, workspace_id: &str) -> ClientShellAgent {
         agent_status: AgentStatus::Idle,
         state_change_seq: 1,
         state_changed_unix_ms: None,
+        background_jobs: Default::default(),
         state_labels: Vec::new(),
         tokens: Vec::new(),
         focused: false,
@@ -210,4 +211,23 @@ fn ages_are_drawn_and_schedule_their_next_repaint() {
     assert!(!state.tick_agent_ages(now + 30_000));
     assert!(state.tick_agent_ages(now + 60_000));
     assert!(!state.tick_agent_ages(now + 60_000));
+}
+
+#[test]
+fn an_agent_waiting_for_its_jobs_is_drawn_as_waiting() {
+    let mut projected = two_spaces();
+    projected.agents[0].background_jobs.running = 2;
+    projected.agents[0].background_jobs.waiting = true;
+    projected.agents[1].background_jobs.running = 1;
+    let mut state = state(projected, default_config());
+    let frame = state.compose(106, 30).expect("frame");
+    let text = frame
+        .frame
+        .cells
+        .iter()
+        .map(|cell| cell.symbol.as_str())
+        .collect::<String>();
+    assert_eq!(text.matches('◔').count(), 1);
+    assert!(text.contains("pane_1 · 2 jobs"));
+    assert!(text.contains("pane_2 · 1 job "));
 }

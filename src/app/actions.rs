@@ -1746,6 +1746,22 @@ impl AppState {
             if completion_reset {
                 terminal.last_agent_completion_seq = None;
             }
+            if completion_reset || mutation.agent_released {
+                terminal.background_jobs.clear();
+            }
+            // A program that reports its own status keeps saying it works while it waits, so
+            // when it stops the jobs are over. Otherwise idle is only the end of the turn.
+            let mut turn_continues = terminal.background_jobs.waiting();
+            if turn_continues
+                && terminal.program_status_active()
+                && mutation
+                    .effective_state_change
+                    .as_ref()
+                    .is_some_and(|change| change.state == AgentState::Idle)
+            {
+                terminal.background_jobs.clear();
+                turn_continues = false;
+            }
             let managed_changed = terminal.reconcile_managed_agent_at(now, false);
             let suppress_acquisition_completion = terminal.finish_agent_process_acquisition();
             let agent_name_changed = terminal.agent_name != previous_agent_name;
@@ -1758,7 +1774,7 @@ impl AppState {
                 managed_changed,
                 agent_name_changed,
                 unchanged_change,
-                suppress_acquisition_completion,
+                suppress_acquisition_completion || turn_continues,
                 completion_reset,
             )
         };
