@@ -1,7 +1,7 @@
 use super::*;
 use crate::config::AgentPanelScopeConfig;
 
-fn agent(pane_id: &str, workspace_id: &str) -> ClientShellAgent {
+pub(super) fn agent(pane_id: &str, workspace_id: &str) -> ClientShellAgent {
     ClientShellAgent {
         pane_id: pane_id.into(),
         workspace_id: workspace_id.into(),
@@ -34,19 +34,19 @@ fn two_spaces() -> ClientShellSnapshot {
     projected
 }
 
-fn state(projected: ClientShellSnapshot, config: ClientShellConfig) -> ClientShellState {
+pub(super) fn state(projected: ClientShellSnapshot, config: ClientShellConfig) -> ClientShellState {
     let mut state = ClientShellState::new(config);
     state.set_snapshot(Box::new(projected));
     state.set_pane_surface(surface());
     state
 }
 
-fn default_config() -> ClientShellConfig {
+pub(super) fn default_config() -> ClientShellConfig {
     ClientShellConfig::from_config(&Config::default())
 }
 
-fn listed(state: &mut ClientShellState) -> Vec<String> {
-    state.compose(106, 30).expect("frame");
+pub(super) fn listed(state: &mut ClientShellState) -> Vec<String> {
+    state.compose(106, 60).expect("frame");
     let hits = &state.hits;
     hits.agents
         .iter()
@@ -66,7 +66,7 @@ fn toggle(state: &mut ClientShellState) {
     );
 }
 
-fn focuses_a_pane(outcome: &ClientShellInput) -> bool {
+pub(super) fn focuses_a_pane(outcome: &ClientShellInput) -> bool {
     outcome.actions.iter().any(|action| {
         matches!(
             action,

@@ -712,8 +712,7 @@ fn agent_navigation_keeps_scroll_when_target_is_visible() {
     let targets = super::super::aggregate_navigation::online_agent_targets(
         &state.endpoints,
         &state.active_endpoint_id,
-        state.config.agent_panel_sort,
-        state.config.agent_panel_scope,
+        state.config.agent_list(),
     );
     let index = targets
         .iter()
@@ -1906,8 +1905,10 @@ fn selected_position_sort_uses_public_tab_and_pane_numbers() {
     let names = aggregate_navigation::aggregate_agent_rows(
         &state.endpoints,
         &state.active_endpoint_id,
-        crate::config::AgentPanelSortConfig::Priority,
-        crate::config::AgentPanelScopeConfig::All,
+        crate::client::shell::agent_sections::AgentListOptions {
+            sort: crate::config::AgentPanelSortConfig::Priority,
+            ..state.config.agent_list()
+        },
     )
     .into_iter()
     .map(|row| row.agent.name.as_deref().expect("agent name"))

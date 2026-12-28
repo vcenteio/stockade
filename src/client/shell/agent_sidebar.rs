@@ -8,6 +8,9 @@ use ratatui::{
     widgets::{Paragraph, Widget},
 };
 
+use super::agent_sections::{
+    render_section_header, with_section_headers, AgentListItem, AgentListOptions, AgentPlacement,
+};
 use super::*;
 use crate::config::AgentPanelScopeConfig;
 
@@ -16,13 +19,26 @@ pub(super) struct AgentRow {
     pub(super) mark: (&'static str, ratatui::style::Color),
     pub(super) focused: bool,
     pub(super) rows: Vec<Vec<crate::ui::ResolvedToken>>,
+    pub(super) placement: AgentPlacement,
+    /// Right side of a single-line row, longest first.
+    trailing: [Option<String>; 2],
 }
 
-pub(super) fn ordered_agent_pane_ids(
+impl AgentRow {
+    pub(super) fn placed(mut self, placement: AgentPlacement) -> Self {
+        self.placement = placement;
+        if placement.compact() {
+            self.rows.truncate(1);
+        }
+        self
+    }
+}
+
+/// Agents in panel order, including those a collapsed section leaves out.
+pub(super) fn placed_agent_pane_ids(
     snapshot: &ClientShellSnapshot,
-    sort: crate::config::AgentPanelSortConfig,
-    scope: crate::config::AgentPanelScopeConfig,
-) -> Vec<String> {
+    options: AgentListOptions,
+) -> Vec<(String, AgentPlacement)> {
     if snapshot.agent_view_label.is_some() {
         return snapshot
             .agent_order
@@ -33,28 +49,45 @@ pub(super) fn ordered_agent_pane_ids(
                     .iter()
                     .any(|agent| agent.pane_id == pane_id.as_str())
             })
-            .cloned()
+            .map(|pane_id| (pane_id.clone(), AgentPlacement::UNSORTED))
             .collect();
     }
     let mut agents = snapshot
         .agents
         .iter()
         .filter(|agent| {
-            scope == crate::config::AgentPanelScopeConfig::All
+            options.scope == AgentPanelScopeConfig::All
                 || snapshot.focused_workspace_id.as_deref() == Some(agent.workspace_id.as_str())
         })
+        .map(|agent| (agent, options.place(agent, agent.focused, false)))
         .collect::<Vec<_>>();
-    if sort == crate::config::AgentPanelSortConfig::Priority {
-        agents.sort_by_key(|agent| {
+    match options.sort {
+        crate::config::AgentPanelSortConfig::Spaces => {}
+        crate::config::AgentPanelSortConfig::Priority => agents.sort_by_key(|(agent, _)| {
             (
                 std::cmp::Reverse(status_priority(agent.agent_status)),
                 std::cmp::Reverse(agent.state_change_seq),
             )
-        });
+        }),
+        crate::config::AgentPanelSortConfig::Urgency => agents.sort_by_key(|(agent, placement)| {
+            (placement.section, std::cmp::Reverse(agent.state_change_seq))
+        }),
     }
     agents
         .into_iter()
-        .map(|agent| agent.pane_id.clone())
+        .map(|(agent, placement)| (agent.pane_id.clone(), placement))
+        .collect()
+}
+
+/// Agents the panel lists, in the order the agent keys follow.
+pub(super) fn ordered_agent_pane_ids(
+    snapshot: &ClientShellSnapshot,
+    options: AgentListOptions,
+) -> Vec<String> {
+    placed_agent_pane_ids(snapshot, options)
+        .into_iter()
+        .filter(|(_, placement)| !placement.hidden)
+        .map(|(pane_id, _)| pane_id)
         .collect()
 }
 
@@ -76,7 +109,7 @@ pub(super) fn render_agent_panel(
         return;
     }
 
-    let rows = agent_rows(snapshot, config, None);
+    let rows = with_section_headers(agent_rows(snapshot, config, None), |row| row.placement);
     render_agent_list(
         buffer,
         area,
@@ -117,6 +150,7 @@ pub(super) fn render_agent_panel_header(
     let sort_label = agent_view_label.unwrap_or(match config.agent_panel_sort {
         crate::config::AgentPanelSortConfig::Spaces => "grouped",
         crate::config::AgentPanelSortConfig::Priority => "priority",
+        crate::config::AgentPanelSortConfig::Urgency => "urgency",
     });
     let sort_width = display_width(sort_label).min(area.width as usize) as u16;
     let sort_rect = Rect::new(
@@ -232,7 +266,7 @@ impl ClientShellState {
 pub(super) fn render_agent_list<T>(
     buffer: &mut Buffer,
     area: Rect,
-    rows: &[T],
+    rows: &[AgentListItem<T>],
     empty_message: Option<&str>,
     config: &ClientShellConfig,
     agent_scroll: &mut usize,
@@ -264,21 +298,7 @@ pub(super) fn render_agent_list<T>(
         return;
     }
 
-    let row_heights = rows
-        .iter()
-        .map(|row| row_lines(row).max(1).min(u16::MAX as usize) as u16)
-        .collect::<Vec<_>>();
-    let gaps = rows
-        .iter()
-        .enumerate()
-        .map(|(index, _)| {
-            if index + 1 < rows.len() {
-                config.agents.row_gap
-            } else {
-                0
-            }
-        })
-        .collect::<Vec<_>>();
+    let (row_heights, gaps) = agent_list_geometry(rows, row_lines, config);
     let metrics =
         super::scroll::list_scroll_metrics(&row_heights, &gaps, body.height, *agent_scroll);
     hits.agent_max_scroll = metrics.max_offset_from_bottom;
@@ -295,14 +315,13 @@ pub(super) fn render_agent_list<T>(
             break;
         }
         let rect = Rect::new(body.x, y, content_width, height);
-        render_row(buffer, rect, row, hits);
-        y = y
-            .saturating_add(height)
-            .saturating_add(if index + 1 < rows.len() {
-                config.agents.row_gap
-            } else {
-                0
-            });
+        match row {
+            AgentListItem::Section { section, count } => {
+                render_section_header(buffer, rect, *section, *count, config, hits)
+            }
+            AgentListItem::Agent(row) => render_row(buffer, rect, row, hits),
+        }
+        y = y.saturating_add(height).saturating_add(gaps[index]);
     }
 
     if show_scrollbar {
@@ -312,14 +331,38 @@ pub(super) fn render_agent_list<T>(
     }
 }
 
+/// Height of each item and the gap after it. Headers stay next to their first agent.
+pub(super) fn agent_list_geometry<T>(
+    rows: &[AgentListItem<T>],
+    row_lines: impl Fn(&T) -> usize,
+    config: &ClientShellConfig,
+) -> (Vec<u16>, Vec<u16>) {
+    rows.iter()
+        .enumerate()
+        .map(|(index, row)| match row {
+            AgentListItem::Section { .. } => (1, 0),
+            AgentListItem::Agent(row) => (
+                row_lines(row).max(1).min(u16::MAX as usize) as u16,
+                if index + 1 < rows.len() {
+                    config.agents.row_gap
+                } else {
+                    0
+                },
+            ),
+        })
+        .unzip()
+}
+
 pub(super) fn agent_rows(
     snapshot: &ClientShellSnapshot,
     config: &ClientShellConfig,
     machine: Option<&str>,
 ) -> Vec<AgentRow> {
-    ordered_agent_pane_ids(snapshot, config.agent_panel_sort, config.agent_panel_scope)
+    placed_agent_pane_ids(snapshot, config.agent_list())
         .into_iter()
-        .filter_map(|pane_id| agent_row(snapshot, &pane_id, config, machine))
+        .filter_map(|(pane_id, placement)| {
+            Some(agent_row(snapshot, &pane_id, config, machine)?.placed(placement))
+        })
         .collect()
 }
 
@@ -409,7 +452,62 @@ pub(super) fn agent_row(
         mark: agent_status_mark(agent, config),
         focused: agent.focused,
         rows,
+        placement: AgentPlacement::UNSORTED,
+        trailing: compact_trailing(
+            jobs.filter(|_| agent_is_waiting(agent))
+                .or_else(|| agent_label.map(str::to_owned)),
+            state_age.filter(|_| config.agents.shows_state_age()),
+        ),
     })
+}
+
+fn compact_trailing(detail: Option<String>, age: Option<String>) -> [Option<String>; 2] {
+    match (detail, age) {
+        (Some(detail), Some(age)) => [Some(format!("{detail} {age}")), Some(age)],
+        (detail, age) => [detail.or(age), None],
+    }
+}
+
+/// Draw the right side of a single-line row and return the columns it took. The agent's
+/// name goes first when both do not fit.
+fn render_compact_trailing(
+    buffer: &mut Buffer,
+    rect: Rect,
+    row: &AgentRow,
+    row_style: Style,
+    config: &ClientShellConfig,
+) -> u16 {
+    let [full, short] = &row.trailing;
+    let name_width = 1 + row.rows.first().map_or(0, |tokens| {
+        crate::ui::resolved_token_spans(
+            tokens,
+            (row.mark.0, Style::default()),
+            Style::default(),
+            Style::default(),
+            Style::default(),
+            Style::default(),
+            &config.palette,
+            rect.width.saturating_sub(1) as usize,
+        )
+        .iter()
+        .map(|span| display_width(&span.content))
+        .sum::<usize>()
+    });
+    let fits = |text: &&String| name_width + 1 + display_width(text) <= rect.width as usize;
+    let Some(text) = full.as_ref().filter(fits).or(short.as_ref()) else {
+        return 0;
+    };
+    let width = (display_width(text) as u16).min(rect.width);
+    Paragraph::new(Line::styled(
+        text.clone(),
+        Style::default().fg(config.palette.overlay0),
+    ))
+    .style(row_style)
+    .render(
+        Rect::new(rect.right().saturating_sub(width), rect.y, width, 1),
+        buffer,
+    );
+    width + 1
 }
 
 pub(super) fn render_agent_row(
@@ -444,6 +542,13 @@ pub(super) fn render_agent_row(
     } else {
         row.rows.clone()
     };
+    let reserved = if row.placement.compact() {
+        buffer.set_style(rect, row_style);
+        render_compact_trailing(buffer, rect, row, row_style, config)
+    } else {
+        0
+    };
+    let width = rect.width.saturating_sub(reserved);
     for (index, tokens) in rows.iter().take(rect.height as usize).enumerate() {
         let indent = if index == 0 { 1 } else { 3 };
         let mut spans = vec![ratatui::text::Span::raw(" ".repeat(indent))];
@@ -455,12 +560,11 @@ pub(super) fn render_agent_row(
             secondary,
             secondary,
             palette,
-            rect.width.saturating_sub(indent as u16) as usize,
+            width.saturating_sub(indent as u16) as usize,
         ));
-        Paragraph::new(Line::from(spans)).style(row_style).render(
-            Rect::new(rect.x, rect.y + index as u16, rect.width, 1),
-            buffer,
-        );
+        Paragraph::new(Line::from(spans))
+            .style(row_style)
+            .render(Rect::new(rect.x, rect.y + index as u16, width, 1), buffer);
     }
 }
 
