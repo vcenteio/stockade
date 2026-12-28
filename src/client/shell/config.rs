@@ -162,6 +162,7 @@ impl ClientShellConfig {
             agents: config.ui.sidebar.agents.clone(),
             agent_panel_sort: config.ui.agent_panel_sort,
             agent_panel_scope: config.ui.agent_panel_scope,
+            dim_unfocused_panes: config.ui.dim_unfocused_panes,
             idle_agents_expanded: false,
             agent_pins: Vec::new(),
             status_indicators: config.ui.status_indicators,
@@ -392,6 +393,7 @@ impl ClientShellConfig {
                 self.agents = ui.sidebar.agents.clone();
                 self.agent_panel_sort = ui.agent_panel_sort;
                 self.agent_panel_scope = ui.agent_panel_scope;
+                self.dim_unfocused_panes = ui.dim_unfocused_panes;
                 self.status_indicators = ui.status_indicators;
                 self.sound_enabled = ui.sound.enabled;
                 self.toast_delivery = ui.toast.delivery;

@@ -312,6 +312,10 @@ const DEFAULT_CONFIG: &str = r##"# stockade configuration
 # Keep split panes visually separated instead of sharing divider borders.
 # pane_gaps = true
 
+# Dim the text of split panes that do not have the focus. How faint it looks depends on
+# the terminal.
+# dim_unfocused_panes = true
+
 # Show detected/reported agent labels in split pane borders when no manual pane name is set.
 # show_agent_labels_on_pane_borders = false
 

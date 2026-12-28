@@ -6,6 +6,7 @@ mod agent_sections;
 mod agent_sidebar;
 mod aggregate_navigation;
 mod machine_diagnostics;
+mod unfocused_panes;
 mod workspace_navigation;
 use workspace_navigation::{PendingWorkspaceHighlight, WorkspaceNavigationTarget};
 mod composition;

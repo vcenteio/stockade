@@ -180,10 +180,14 @@ impl ClientShellState {
             rows: patch
                 .rows
                 .iter()
-                .map(|row| crate::protocol::PaneSurfacePatchRow {
-                    x: area.x.saturating_add(row.x),
-                    y: area.y.saturating_add(row.y),
-                    cells: row.cells.clone(),
+                .map(|row| {
+                    let mut row = row.clone();
+                    if self.config.dim_unfocused_panes {
+                        super::unfocused_panes::dim_patch_row(&mut row, current);
+                    }
+                    row.x = area.x.saturating_add(row.x);
+                    row.y = area.y.saturating_add(row.y);
+                    row
                 })
                 .collect(),
             cursor: patch
