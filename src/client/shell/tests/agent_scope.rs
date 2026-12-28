@@ -14,6 +14,7 @@ fn agent(pane_id: &str, workspace_id: &str) -> ClientShellAgent {
         terminal_title_stripped: None,
         agent_status: AgentStatus::Idle,
         state_change_seq: 1,
+        state_changed_unix_ms: None,
         state_labels: Vec::new(),
         tokens: Vec::new(),
         focused: false,
@@ -190,4 +191,23 @@ fn an_empty_space_says_so() {
         .map(|cell| cell.symbol.as_str())
         .collect::<String>();
     assert!(text.contains("no agents in this space"));
+}
+
+#[test]
+fn ages_are_drawn_and_schedule_their_next_repaint() {
+    let mut projected = two_spaces();
+    let now = crate::time::unix_ms();
+    projected.agents[0].state_changed_unix_ms = Some(now - 5 * 60_000 - 1_000);
+    let mut state = state(projected, default_config());
+    let frame = state.compose(106, 30).expect("frame");
+    let text = frame
+        .frame
+        .cells
+        .iter()
+        .map(|cell| cell.symbol.as_str())
+        .collect::<String>();
+    assert!(text.contains("pane_1 · 5m"));
+    assert!(!state.tick_agent_ages(now + 30_000));
+    assert!(state.tick_agent_ages(now + 60_000));
+    assert!(!state.tick_agent_ages(now + 60_000));
 }

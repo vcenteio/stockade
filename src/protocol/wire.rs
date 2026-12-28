@@ -1080,6 +1080,9 @@ pub struct ClientShellAgent {
     #[serde(deserialize_with = "deserialize_client_shell_agent_status")]
     pub agent_status: crate::api::schema::AgentStatus,
     pub state_change_seq: u64,
+    /// Endpoint clock time of that change; missing from servers that do not report it.
+    #[serde(default)]
+    pub state_changed_unix_ms: Option<u64>,
     pub state_labels: Vec<(String, String)>,
     pub tokens: Vec<(String, String)>,
     pub focused: bool,
