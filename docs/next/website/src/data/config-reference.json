@@ -842,6 +842,12 @@
           "description": "Toggle sidebar collapse."
         },
         {
+          "key": "keys.toggle_agent_panel_scope",
+          "type": "keybinding",
+          "default": "\"prefix+shift+b\"",
+          "description": "Switch the agent panel between all spaces and the focused one."
+        },
+        {
           "key": "keys.indexed.tabs",
           "type": "string",
           "default": "unset",
@@ -1048,6 +1054,16 @@
           "values": [
             "spaces",
             "priority"
+          ]
+        },
+        {
+          "key": "ui.agent_panel_scope",
+          "type": "enum",
+          "default": "\"all\"",
+          "description": "Agents listed in the sidebar: \"all\", or \"current\" for the focused space only.",
+          "values": [
+            "all",
+            "current"
           ]
         },
         {

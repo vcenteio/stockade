@@ -66,7 +66,7 @@ pub(super) fn render_expanded(
         buffer,
         area,
         &rows,
-        agent_view_label.map(|_| " no matching agents"),
+        super::agent_sidebar::empty_agent_panel_message(agent_view_label, config),
         config,
         agent_scroll,
         hits,
@@ -160,6 +160,7 @@ fn agent_rows(
         endpoints,
         active_endpoint_id,
         config.agent_panel_sort,
+        config.agent_panel_scope,
     )
     .into_iter()
     .filter_map(|row| {

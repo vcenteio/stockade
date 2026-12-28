@@ -2038,6 +2038,10 @@ impl ClientShellState {
                     outcome.repaint = true;
                     return;
                 }
+                if super::contains(self.hits.agent_scope_toggle, point) {
+                    self.toggle_agent_panel_scope(outcome);
+                    return;
+                }
                 if self.handle_endpoint_machine_click(point, outcome) {
                     return;
                 }

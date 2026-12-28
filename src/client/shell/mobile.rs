@@ -614,6 +614,8 @@ fn mobile_items(
         endpoints,
         active_endpoint_id,
         config.agent_panel_sort,
+        // The mobile switcher is how other spaces are reached, so it always lists everything.
+        crate::config::AgentPanelScopeConfig::All,
     );
     let agent_view_label = snapshot.agent_view_label.as_deref();
     if !agents.is_empty() || agent_view_label.is_some() {
