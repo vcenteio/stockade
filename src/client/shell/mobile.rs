@@ -707,12 +707,12 @@ fn mobile_items(
                     Line::from(vec![
                         Span::styled("  ", Style::default().bg(background)),
                         Span::styled(
-                            status_icon(agent.agent_status, config.status_indicators),
+                            agent_status_mark(agent, config).0,
                             Style::default()
                                 .fg(if endpoint.stale() {
                                     palette.overlay0
                                 } else {
-                                    status_color(agent.agent_status, palette)
+                                    agent_status_mark(agent, config).1
                                 })
                                 .bg(background)
                                 .add_modifier(dim),

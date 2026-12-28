@@ -13,7 +13,7 @@ use crate::config::AgentPanelScopeConfig;
 
 pub(super) struct AgentRow {
     pub(super) pane_id: String,
-    pub(super) status: crate::api::schema::AgentStatus,
+    pub(super) mark: (&'static str, ratatui::style::Color),
     pub(super) focused: bool,
     pub(super) rows: Vec<Vec<crate::ui::ResolvedToken>>,
 }
@@ -365,7 +365,18 @@ pub(super) fn agent_row(
     let state_text = labels
         .get(status_text(agent.agent_status))
         .map(String::as_str)
-        .unwrap_or_else(|| sidebar_status_text(agent.agent_status));
+        .unwrap_or_else(|| {
+            if agent_is_waiting(agent) {
+                "waiting"
+            } else {
+                sidebar_status_text(agent.agent_status)
+            }
+        });
+    let jobs = match agent.background_jobs.running {
+        0 => None,
+        1 => Some("1 job".to_owned()),
+        running => Some(format!("{running} jobs")),
+    };
     let canonical_agent = agent
         .agent
         .as_deref()
@@ -384,6 +395,7 @@ pub(super) fn agent_row(
                 .as_deref()
                 .or_else(|| pane.and_then(|pane| pane.label.as_deref())),
             agent_label,
+            jobs: jobs.as_deref(),
             state_age: state_age.as_deref(),
             terminal_title: agent.terminal_title.as_deref(),
             terminal_title_stripped: agent.terminal_title_stripped.as_deref(),
@@ -394,7 +406,7 @@ pub(super) fn agent_row(
     );
     Some(AgentRow {
         pane_id: agent.pane_id.clone(),
-        status: agent.agent_status,
+        mark: agent_status_mark(agent, config),
         focused: agent.focused,
         rows,
     })
@@ -421,12 +433,9 @@ pub(super) fn render_agent_row(
             .fg(palette.subtext0)
             .add_modifier(Modifier::BOLD)
     };
-    let status_style = Style::default().fg(status_color(row.status, palette));
+    let status_style = Style::default().fg(row.mark.1);
     let secondary = Style::default().fg(palette.overlay0);
-    let icon = (
-        status_icon(row.status, config.status_indicators),
-        Style::default().fg(status_color(row.status, palette)),
-    );
+    let icon = (row.mark.0, status_style);
     let rows = if row.rows.is_empty() {
         vec![vec![crate::ui::ResolvedToken {
             kind: crate::ui::ResolvedTokenKind::StateIcon,

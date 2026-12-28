@@ -1,20 +1,20 @@
 use bytes::Bytes;
 
 use crate::api::schema::{
-    EventData, EventEnvelope, EventKind, PaneClearAgentAuthorityParams, PaneCopyMotion,
-    PaneCopyMotionParams, PaneCopySearchDirection, PaneCopySearchParams, PaneCurrentParams,
-    PaneDirection, PaneEdgesParams, PaneEdgesResult, PaneFocusDirectionParams,
+    BackgroundJobsTurn, EventData, EventEnvelope, EventKind, PaneClearAgentAuthorityParams,
+    PaneCopyMotion, PaneCopyMotionParams, PaneCopySearchDirection, PaneCopySearchParams,
+    PaneCurrentParams, PaneDirection, PaneEdgesParams, PaneEdgesResult, PaneFocusDirectionParams,
     PaneFocusDirectionReason, PaneFocusDirectionResult, PaneInfo, PaneInputSetParams,
     PaneLayoutPane, PaneLayoutParams, PaneLayoutRect, PaneLayoutSnapshot, PaneLayoutSplit,
     PaneListParams, PaneMoveDestination, PaneMoveParams, PaneMoveReason, PaneMoveResult,
     PaneNeighborParams, PaneNeighborResult, PaneProcessInfo, PaneProcessInfoParams,
     PaneProcessInfoProcess, PaneReadParams, PaneReadResult, PaneReleaseAgentParams,
     PaneRenameParams, PaneReportAgentParams, PaneReportAgentSessionParams,
-    PaneReportMetadataParams, PaneResizeParams, PaneResizeReason, PaneResizeResult,
-    PaneScrollParams, PaneSelectionReadParams, PaneSendInputParams, PaneSendKeysParams,
-    PaneSendTextParams, PaneSplitParams, PaneSwapParams, PaneSwapReason, PaneSwapResult,
-    PaneTarget, PaneTextPoint, PaneTextRange, PaneZoomMode, PaneZoomParams, PaneZoomReason,
-    PaneZoomResult, ResponseResult,
+    PaneReportBackgroundJobsParams, PaneReportMetadataParams, PaneResizeParams, PaneResizeReason,
+    PaneResizeResult, PaneScrollParams, PaneSelectionReadParams, PaneSendInputParams,
+    PaneSendKeysParams, PaneSendTextParams, PaneSplitParams, PaneSwapParams, PaneSwapReason,
+    PaneSwapResult, PaneTarget, PaneTextPoint, PaneTextRange, PaneZoomMode, PaneZoomParams,
+    PaneZoomReason, PaneZoomResult, ResponseResult,
 };
 use crate::app::actions::{PaneZoomCommand, PaneZoomNoopReason};
 use crate::app::App;
@@ -1695,6 +1695,66 @@ impl App {
             seq,
             argv,
         });
+        encode_success(id, ResponseResult::Ok {})
+    }
+
+    pub(super) fn handle_pane_report_background_jobs(
+        &mut self,
+        id: String,
+        params: PaneReportBackgroundJobsParams,
+    ) -> String {
+        let Some((ws_idx, pane_id)) = self.parse_pane_id(&params.pane_id) else {
+            return pane_not_found(id, &params.pane_id);
+        };
+        let Some(agent_label) = normalize_reported_agent_label(&params.agent) else {
+            return invalid_agent(id);
+        };
+        if let Err(message) = normalize_metadata_source(params.source) {
+            return encode_error(id, "invalid_metadata_source", message);
+        }
+        let report = match params.turn {
+            BackgroundJobsTurn::Started { by_user } => {
+                crate::terminal::BackgroundJobsReport::TurnStarted { by_user }
+            }
+            BackgroundJobsTurn::Ended { jobs } => {
+                crate::terminal::BackgroundJobsReport::TurnEnded {
+                    jobs: jobs
+                        .into_iter()
+                        .filter_map(|job| {
+                            Some(crate::api::schema::AgentBackgroundJob {
+                                id: normalize_presentation_text(Some(job.id))?,
+                                kind: normalize_presentation_text(job.kind),
+                                label: normalize_presentation_text(job.label),
+                                awaited: true,
+                            })
+                        })
+                        .collect(),
+                }
+            }
+        };
+        let Some(terminal) = self
+            .state
+            .workspaces
+            .get(ws_idx)
+            .and_then(|workspace| workspace.pane_state(pane_id))
+            .map(|pane| pane.attached_terminal_id.clone())
+            .and_then(|terminal_id| self.state.terminals.get_mut(&terminal_id))
+        else {
+            return pane_not_found(id, &params.pane_id);
+        };
+        // A late report from an agent that already left the pane says nothing about this one.
+        if terminal.effective_agent_label() != Some(agent_label.as_str()) {
+            return encode_success(id, ResponseResult::Ok {});
+        }
+        let was_waiting = terminal.background_jobs.waiting();
+        if terminal.background_jobs.report(params.seq, report) {
+            terminal.revision = terminal.revision.saturating_add(1);
+        }
+        if terminal.background_jobs.waiting() != was_waiting
+            && terminal.last_agent_state_change_unix_ms.is_some()
+        {
+            terminal.last_agent_state_change_unix_ms = Some(crate::time::unix_ms());
+        }
         encode_success(id, ResponseResult::Ok {})
     }
 
@@ -4471,6 +4531,116 @@ mod tests {
             app.state.terminals[&terminal_id].metadata_tokens.values(),
             std::collections::HashMap::from([("summary".into(), "global".into())])
         );
+    }
+
+    #[test]
+    fn a_turn_that_leaves_awaited_jobs_is_not_a_completion() {
+        use crate::events::AppEvent;
+
+        let (mut app, public_pane_id) = app_with_test_workspace();
+        let (_, pane_id) = app.parse_pane_id(&public_pane_id).unwrap();
+        app.state.outer_terminal_focus = Some(false);
+        let set_state = |app: &mut App, state| {
+            app.handle_internal_event(AppEvent::StateChanged {
+                pane_id,
+                agent: Some(Agent::Claude),
+                state,
+                visible_blocker: false,
+                visible_working: state == AgentState::Working,
+                process_exited: false,
+                observed_at: std::time::Instant::now(),
+            });
+        };
+        let report = |app: &mut App, params: serde_json::Value| {
+            let mut request = serde_json::json!({
+                "pane_id": public_pane_id, "source": "herdr:claude", "agent": "claude",
+            });
+            for (key, value) in params.as_object().unwrap() {
+                request[key] = value.clone();
+            }
+            let response = app.handle_pane_report_background_jobs(
+                "jobs".into(),
+                serde_json::from_value(request).unwrap(),
+            );
+            serde_json::from_str::<SuccessResponse>(&response).unwrap();
+        };
+        let agent = |app: &App| app.collect_agent_infos().remove(0);
+
+        set_state(&mut app, AgentState::Idle);
+        set_state(&mut app, AgentState::Working);
+        report(
+            &mut app,
+            serde_json::json!({"turn": {"phase": "ended", "jobs": [{"id": "a", "label": "build"}]}}),
+        );
+        set_state(&mut app, AgentState::Idle);
+        let waiting = agent(&app);
+        assert_eq!(waiting.completion_seq, None);
+        assert_eq!(waiting.agent_status, crate::api::schema::AgentStatus::Idle);
+        assert_eq!(waiting.background_jobs[0].label.as_deref(), Some("build"));
+        assert!(waiting.waiting);
+
+        // The user moves on while the job is still running: that turn does complete.
+        report(
+            &mut app,
+            serde_json::json!({"turn": {"phase": "started", "by_user": true}}),
+        );
+        set_state(&mut app, AgentState::Working);
+        report(
+            &mut app,
+            serde_json::json!({"turn": {"phase": "ended", "jobs": [{"id": "a"}]}}),
+        );
+        set_state(&mut app, AgentState::Idle);
+        let done = agent(&app);
+        assert!(done.completion_seq.is_some());
+        assert_eq!(done.agent_status, crate::api::schema::AgentStatus::Done);
+        assert_eq!(done.background_jobs.len(), 1);
+        assert!(!done.waiting);
+
+        // Reports naming another agent are ignored.
+        report(
+            &mut app,
+            serde_json::json!({"agent": "codex", "turn": {"phase": "ended", "jobs": []}}),
+        );
+        assert_eq!(agent(&app).background_jobs.len(), 1);
+    }
+
+    #[test]
+    fn a_program_that_reports_done_ends_the_wait() {
+        let (mut app, public_pane_id) = app_with_test_workspace();
+        let (_, pane_id) = app.parse_pane_id(&public_pane_id).unwrap();
+        app.state.outer_terminal_focus = Some(false);
+        let set_status = |app: &mut App, state| {
+            app.handle_internal_event(crate::events::AppEvent::ProgramStatusChanged {
+                pane_id,
+                status: Some(crate::detect::ProgramStatus {
+                    state,
+                    agent: Some(Agent::Claude),
+                }),
+                observed_at: std::time::Instant::now(),
+            });
+        };
+        set_status(&mut app, AgentState::Working);
+        let request = serde_json::json!({
+            "pane_id": public_pane_id, "source": "herdr:claude", "agent": "claude",
+            "turn": {"phase": "ended", "jobs": [{"id": "a"}]},
+        });
+        app.handle_pane_report_background_jobs(
+            "jobs".into(),
+            serde_json::from_value(request).unwrap(),
+        );
+        let agent = |app: &App| app.collect_agent_infos().remove(0);
+        assert!(agent(&app).waiting);
+        assert_eq!(
+            agent(&app).agent_status,
+            crate::api::schema::AgentStatus::Working
+        );
+
+        // Claude says so at once when the user stops the job by hand; no hook runs.
+        set_status(&mut app, AgentState::Idle);
+        let done = agent(&app);
+        assert!(!done.waiting);
+        assert!(done.background_jobs.is_empty());
+        assert!(done.completion_seq.is_some());
     }
 
     #[test]

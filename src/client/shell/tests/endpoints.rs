@@ -35,6 +35,7 @@ fn agent(
         agent_status: status,
         state_change_seq,
         state_changed_unix_ms: None,
+        background_jobs: Default::default(),
         state_labels: Vec::new(),
         tokens: Vec::new(),
         focused: true,

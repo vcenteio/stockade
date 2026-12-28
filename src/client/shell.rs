@@ -197,6 +197,29 @@ fn status_icon(
     }
 }
 
+/// Icon and color for one agent. One that waits for its own jobs resumes by itself, so it
+/// looks neither idle nor busy.
+fn agent_status_mark(
+    agent: &crate::protocol::ClientShellAgent,
+    config: &ClientShellConfig,
+) -> (&'static str, ratatui::style::Color) {
+    if agent_is_waiting(agent) {
+        ("◔", config.palette.blue)
+    } else {
+        (
+            status_icon(agent.agent_status, config.status_indicators),
+            status_color(agent.agent_status, &config.palette),
+        )
+    }
+}
+
+fn agent_is_waiting(agent: &crate::protocol::ClientShellAgent) -> bool {
+    use crate::api::schema::AgentStatus;
+    // Claude reports itself as working while it waits; screen detection sees it as idle.
+    agent.background_jobs.waiting
+        && matches!(agent.agent_status, AgentStatus::Idle | AgentStatus::Working)
+}
+
 fn status_dot(status: crate::api::schema::AgentStatus) -> &'static str {
     status_icon(status, crate::config::StatusIndicatorStyle::Dots)
 }

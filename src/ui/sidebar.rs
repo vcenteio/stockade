@@ -117,8 +117,10 @@ pub(crate) fn resolved_token_spans(
         .iter()
         .map(|token| match &token.kind {
             ResolvedTokenKind::StateIcon => display_width(state_icon.0),
-            // A shortened age would read as a different one.
-            ResolvedTokenKind::StateAge(text) => display_width(text),
+            // A shortened count or age would read as a different one.
+            ResolvedTokenKind::Jobs(text) | ResolvedTokenKind::StateAge(text) => {
+                display_width(text)
+            }
             ResolvedTokenKind::GitStatus { ahead, behind } => {
                 usize::from(*ahead > 0) * display_width(&format!("↑{ahead}"))
                     + usize::from(*behind > 0) * display_width(&format!("↓{behind}"))
@@ -233,10 +235,12 @@ pub(crate) fn resolved_token_spans(
                 truncate_end(text, budgets[index]),
                 apply_token_style(state_text_style, token.style),
             )),
-            ResolvedTokenKind::StateAge(text) => spans.push(Span::styled(
-                text.clone(),
-                apply_token_style(secondary_style, token.style),
-            )),
+            ResolvedTokenKind::Jobs(text) | ResolvedTokenKind::StateAge(text) => {
+                spans.push(Span::styled(
+                    text.clone(),
+                    apply_token_style(secondary_style, token.style),
+                ))
+            }
             ResolvedTokenKind::Workspace(text) => spans.push(Span::styled(
                 truncate_end(text, budgets[index]),
                 apply_token_style(workspace_style, token.style),

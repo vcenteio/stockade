@@ -159,6 +159,7 @@ pub struct TerminalState {
     pub last_agent_state_change_seq: Option<u64>,
     pub last_agent_state_change_unix_ms: Option<u64>,
     pub last_agent_completion_seq: Option<u64>,
+    pub(crate) background_jobs: super::background_jobs::BackgroundJobs,
     pub revision: u64,
     pub launch_argv: Option<Vec<String>>,
     pub respawn_shell_on_exit: bool,
@@ -203,6 +204,7 @@ impl TerminalState {
             last_agent_state_change_seq: None,
             last_agent_state_change_unix_ms: None,
             last_agent_completion_seq: None,
+            background_jobs: Default::default(),
             revision: 0,
             launch_argv: None,
             respawn_shell_on_exit: false,
@@ -2525,6 +2527,7 @@ impl TerminalState {
         self.last_agent_state_change_seq = None;
         self.last_agent_state_change_unix_ms = None;
         self.last_agent_completion_seq = None;
+        self.background_jobs.clear();
         self.launch_argv = None;
         self.respawn_shell_on_exit = false;
         self.pending_agent_resume_plan = None;

@@ -241,9 +241,16 @@ pub struct AgentInfo {
     pub interactive_ready: bool,
     #[serde(default)]
     pub state_change_seq: u64,
-    /// Server clock time of the last state change. Absent until the first one.
+    /// Server clock time when the agent last changed state or began or stopped waiting.
+    /// Absent until the first change.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub state_changed_unix_ms: Option<u64>,
+    /// Jobs still running when the agent's last turn ended, when its integration reports them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub background_jobs: Vec<AgentBackgroundJob>,
+    /// The turn is over, but the agent resumes by itself when an awaited job ends.
+    #[serde(default, skip_serializing_if = "super::is_false")]
+    pub waiting: bool,
     /// The current idle transition completed work, independently of who has viewed it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub completion_seq: Option<u64>,
@@ -252,6 +259,17 @@ pub struct AgentInfo {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub foreground_cwd: Option<String>,
     pub revision: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+pub struct AgentBackgroundJob {
+    pub id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kind: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+    /// The agent resumes when this job ends. False once the user has sent another message.
+    pub awaited: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]

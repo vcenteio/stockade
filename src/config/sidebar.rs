@@ -113,6 +113,7 @@ pub enum AgentSidebarToken {
     Tab,
     Pane,
     Agent,
+    Jobs,
     StateAge,
     TerminalTitle,
     TerminalTitleStripped,
@@ -278,6 +279,7 @@ fn agent_token_name(token: &AgentSidebarToken) -> String {
         AgentSidebarToken::Tab => "tab".into(),
         AgentSidebarToken::Pane => "pane".into(),
         AgentSidebarToken::Agent => "agent".into(),
+        AgentSidebarToken::Jobs => "jobs".into(),
         AgentSidebarToken::StateAge => "state_age".into(),
         AgentSidebarToken::TerminalTitle => "terminal_title".into(),
         AgentSidebarToken::TerminalTitleStripped => "terminal_title_stripped".into(),
@@ -338,6 +340,7 @@ impl<'de> Deserialize<'de> for AgentSidebarToken {
                 ("tab", Self::Tab),
                 ("pane", Self::Pane),
                 ("agent", Self::Agent),
+                ("jobs", Self::Jobs),
                 ("state_age", Self::StateAge),
                 ("terminal_title", Self::TerminalTitle),
                 ("terminal_title_stripped", Self::TerminalTitleStripped),
@@ -460,7 +463,11 @@ impl Default for AgentsSidebarConfig {
                     AgentSidebarToken::Workspace,
                     AgentSidebarToken::Tab,
                 ],
-                vec![AgentSidebarToken::Agent, AgentSidebarToken::StateAge],
+                vec![
+                    AgentSidebarToken::Agent,
+                    AgentSidebarToken::Jobs,
+                    AgentSidebarToken::StateAge,
+                ],
             ],
             rows_by_agent: BTreeMap::new(),
             row_gap: DEFAULT_SIDEBAR_ROW_GAP,
@@ -511,7 +518,11 @@ mod tests {
                     AgentSidebarToken::Workspace,
                     AgentSidebarToken::Tab,
                 ],
-                vec![AgentSidebarToken::Agent, AgentSidebarToken::StateAge],
+                vec![
+                    AgentSidebarToken::Agent,
+                    AgentSidebarToken::Jobs,
+                    AgentSidebarToken::StateAge
+                ],
             ]
         );
         assert!(config.agents.rows_by_agent.is_empty());

@@ -171,6 +171,10 @@ pub(super) fn snapshot_with_completions(
                 agent_status: agent.agent_status,
                 state_change_seq: agent.state_change_seq,
                 state_changed_unix_ms: agent.state_changed_unix_ms,
+                background_jobs: protocol::ClientShellBackgroundJobs {
+                    running: u32::try_from(agent.background_jobs.len()).unwrap_or(u32::MAX),
+                    waiting: agent.waiting,
+                },
                 state_labels,
                 tokens,
                 focused,
