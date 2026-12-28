@@ -100,6 +100,11 @@ fn render_header_status(
         return;
     };
     let tab_status = compact_tab_status(snapshot, workspace);
+    let (mark, mark_color) = workspace_status_mark(
+        workspace.agent_status,
+        super::sidebar::workspace_agents(snapshot, &workspace.workspace_id),
+        config,
+    );
     let tab_width = display_width(&tab_status).saturating_add(1).min(area.width);
     let name_width = area.width.saturating_sub(tab_width);
     put_text(
@@ -107,13 +112,8 @@ fn render_header_status(
         area.x,
         area.y,
         name_width.min(3),
-        &format!(
-            " {} ",
-            status_icon(workspace.agent_status, config.status_indicators)
-        ),
-        Style::default()
-            .fg(status_color(workspace.agent_status, palette))
-            .bg(palette.panel_bg),
+        &format!(" {mark} "),
+        Style::default().fg(mark_color).bg(palette.panel_bg),
     );
     put_text(
         buffer,
@@ -821,10 +821,15 @@ fn mobile_items(
             } else {
                 palette.text
             };
+            let (mark, mark_color) = workspace_status_mark(
+                workspace.agent_status,
+                super::sidebar::workspace_agents(endpoint.snapshot, &workspace.workspace_id),
+                config,
+            );
             let status = if endpoint.stale() {
                 palette.overlay0
             } else {
-                status_color(workspace.agent_status, palette)
+                mark_color
             };
             let stale_detail = if endpoint.stale() {
                 format!(" · {}", mobile_endpoint_state(endpoint.status))
@@ -842,7 +847,7 @@ fn mobile_items(
                                 .add_modifier(dim),
                         ),
                         Span::styled(
-                            status_icon(workspace.agent_status, config.status_indicators),
+                            mark,
                             Style::default().fg(status).bg(background).add_modifier(dim),
                         ),
                         Span::styled(" ", Style::default().bg(background)),

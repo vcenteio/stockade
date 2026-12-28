@@ -92,14 +92,18 @@ pub(crate) fn render_collapsed_sidebar(
             &format!("{:<2}", index + 1),
             number_style,
         );
-        let status = workspace.agent_status;
+        let (mark, mark_color) = workspace_status_mark(
+            workspace.agent_status,
+            workspace_agents(snapshot, &workspace.workspace_id),
+            config,
+        );
         put_text(
             buffer,
             rect.x.saturating_add(2),
             rect.y,
             rect.width.saturating_sub(2),
-            status_icon(status, config.status_indicators),
-            Style::default().fg(status_color(status, palette)),
+            mark,
+            Style::default().fg(mark_color),
         );
         hits.workspaces.push(WorkspaceHit {
             rect,
@@ -346,8 +350,7 @@ pub(crate) fn render_sidebar(
         render_workspace_rows(
             buffer,
             rect,
-            status,
-            config.status_indicators,
+            displayed_workspace_mark(snapshot, workspace, state.collapsed_groups, config),
             entry,
             rows,
             workspace.focused,
@@ -653,6 +656,46 @@ pub(in crate::client::shell) fn render_parent_group_toggle(
     Some((toggle, key))
 }
 
+pub(in crate::client::shell) fn workspace_agents<'a>(
+    snapshot: &'a ClientShellSnapshot,
+    workspace_id: &'a str,
+) -> impl Iterator<Item = &'a crate::protocol::ClientShellAgent> {
+    snapshot
+        .agents
+        .iter()
+        .filter(move |agent| agent.workspace_id == workspace_id)
+}
+
+/// Icon and color of a space row; a collapsed group stands for all its worktrees.
+pub(in crate::client::shell) fn displayed_workspace_mark(
+    snapshot: &ClientShellSnapshot,
+    workspace: &ClientShellWorkspace,
+    collapsed_groups: &HashSet<String>,
+    config: &ClientShellConfig,
+) -> (&'static str, ratatui::style::Color) {
+    let status = displayed_workspace_status(snapshot, workspace, collapsed_groups);
+    let group = workspace
+        .worktree
+        .as_ref()
+        .filter(|worktree| !worktree.is_linked_worktree && collapsed_groups.contains(&worktree.key))
+        .map(|worktree| worktree.key.as_str());
+    let shown = |candidate: &&ClientShellWorkspace| {
+        candidate.workspace_id == workspace.workspace_id
+            || candidate.worktree.as_ref().is_some_and(|member| {
+                member.is_linked_worktree && Some(member.key.as_str()) == group
+            })
+    };
+    workspace_status_mark(
+        status,
+        snapshot
+            .workspaces
+            .iter()
+            .filter(shown)
+            .flat_map(|member| workspace_agents(snapshot, &member.workspace_id)),
+        config,
+    )
+}
+
 pub(in crate::client::shell) fn displayed_workspace_status(
     snapshot: &ClientShellSnapshot,
     workspace: &ClientShellWorkspace,
@@ -715,8 +758,7 @@ pub(in crate::client::shell) fn workspace_rows(
 pub(in crate::client::shell) fn render_workspace_rows(
     buffer: &mut Buffer,
     area: Rect,
-    status: crate::api::schema::AgentStatus,
-    indicators: crate::config::StatusIndicatorStyle,
+    mark: (&'static str, ratatui::style::Color),
     entry: &WorkspaceEntry,
     rows: Vec<Vec<crate::ui::ResolvedToken>>,
     focused: bool,
@@ -775,11 +817,8 @@ pub(in crate::client::shell) fn render_workspace_rows(
         });
         let spans = crate::ui::resolved_token_spans(
             row,
-            (
-                status_icon(status, indicators),
-                Style::default().fg(status_color(status, palette)),
-            ),
-            Style::default().fg(status_color(status, palette)),
+            (mark.0, Style::default().fg(mark.1)),
+            Style::default().fg(mark.1),
             workspace_style,
             secondary_style,
             Style::default().fg(palette.overlay1),
