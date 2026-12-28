@@ -1006,6 +1006,12 @@
           "description": "Keep split panes visually separated instead of sharing divider borders."
         },
         {
+          "key": "ui.dim_unfocused_panes",
+          "type": "boolean",
+          "default": "true",
+          "description": "Dim the text of split panes that do not have the focus. How faint it looks depends on the terminal."
+        },
+        {
           "key": "ui.show_agent_labels_on_pane_borders",
           "type": "boolean",
           "default": "false",

@@ -27,6 +27,7 @@ pub(crate) struct ClientShellConfig {
     pub(super) agent_panel_scope: crate::config::AgentPanelScopeConfig,
     /// Chosen in the panel and saved per client; it has no config file setting.
     pub(super) idle_agents_expanded: bool,
+    pub(super) dim_unfocused_panes: bool,
     pub(super) agent_pins: Vec<super::agent_sections::AgentPin>,
     pub(super) status_indicators: crate::config::StatusIndicatorStyle,
     pub(super) sound_enabled: bool,
