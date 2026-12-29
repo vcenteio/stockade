@@ -20,7 +20,7 @@ macro_rules! leaf {
 }
 
 /// Bundled at build time so the printed skill always matches this binary's commands.
-const SKILL: &str = include_str!("../../skills/stockade-steps/SKILL.md");
+pub(super) const SKILL: &str = include_str!("../../skills/stockade-steps/SKILL.md");
 
 const LEAVES: &[Leaf] = &[
     leaf!(

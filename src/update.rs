@@ -27,6 +27,7 @@ const STABLE_UPDATE_MANIFEST_URL: &str =
 const PREVIEW_UPDATE_MANIFEST_URL: &str =
     "https://github.com/vcenteio/stockade/releases/latest/download/preview.json";
 const HOMEBREW_FORMULA_API_URL: &str = "https://formulae.brew.sh/api/formula/herdr.json";
+
 const HERDR_UPDATE_COMMAND: &str = "stockade update";
 const HOMEBREW_UPDATE_COMMAND: &str = "brew update && brew upgrade herdr";
 const MISE_UPDATE_COMMAND: &str = "mise upgrade herdr";
@@ -2252,6 +2253,7 @@ pub fn self_update(options: SelfUpdateOptions) -> Result<Version, String> {
         Some(r) => r,
         None => {
             eprintln!("already up to date ({})", crate::build_info::version());
+            crate::cli::update_installed_skills();
             return Ok(current);
         }
     };
@@ -2314,6 +2316,7 @@ pub fn self_update(options: SelfUpdateOptions) -> Result<Version, String> {
         }
         install_downloaded_update(downloaded_update)?;
         eprintln!("installed {}", release.label());
+        update_skills_with_updated_binary(&updated_exe);
         let server_update_decisions = if options.live_handoff {
             server_update_decisions
         } else {
@@ -2435,6 +2438,27 @@ fn kept_server_notice_lines(kept: &[KeptServer<'_>], release_label: &str) -> Vec
             );
             lines
         }
+    }
+}
+
+/// The new binary carries the skills that match its commands.
+#[cfg(not(windows))]
+fn update_skills_with_updated_binary(updated_exe: &Path) {
+    let output = Command::new(updated_exe)
+        .args(["skill", "update"])
+        .stdin(std::process::Stdio::null())
+        .output();
+    match output {
+        // Without installed skills there is nothing to report.
+        Ok(output) => {
+            let text = String::from_utf8_lossy(&output.stdout);
+            for line in text.lines().filter(|line| line.contains("agent skill")) {
+                eprintln!("{line}");
+            }
+        }
+        Err(error) => eprintln!(
+            "could not update the agent skills: {error}. run `stockade skill update` to retry."
+        ),
     }
 }
 
