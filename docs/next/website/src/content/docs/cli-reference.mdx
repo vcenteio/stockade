@@ -153,7 +153,7 @@ herdr steps done [--pane ID]
 herdr steps skill
 ```
 
-Agents use these commands to report their place in the project's `STEPS.md`, where every `## ` heading is a step. Commands default to the pane they run in. `start` copies the steps into a new task and `set` moves to one, by name or position. Moving forward marks the step left behind as done and the pending ones in between as skipped. `skip` and `add` change this task only, never the file. A `STEPS.local.md` next to it adds personal steps, each placed by a first line such as `After: Code` or `Before: Code`, or else at the end. `skill` prints the agent skill.
+Agents use these commands to report their place in the project's `STEPS.md`, where every `## ` heading is a step. Commands default to the pane they run in. `start` copies the steps into a new task and `set` moves to one, by name or position. Moving forward marks the step left behind as done and the pending ones in between as skipped. `skip` and `add` change this task only, never the file. A `STEPS.local.md` next to it adds personal steps, each placed by a first line such as `After: Code` or `Before: Code`, or else at the end. The panel opened with `prefix+shift+s` shows the steps of the focused agent and also removes them from the task. `skill` prints the agent skill.
 
 ## Sessions
 

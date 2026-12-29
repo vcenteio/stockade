@@ -63,6 +63,7 @@ pub(crate) enum KeybindAction {
     ToggleSidebar,
     ToggleAgentPanelScope,
     ToggleAgentPin,
+    ShowAgentSteps,
     CyclePaneNext,
     CyclePanePrevious,
     LastPane,
@@ -154,6 +155,7 @@ pub(crate) fn resolve_non_indexed_action(
             KeybindAction::ToggleAgentPanelScope,
         ),
         (&keybinds.toggle_agent_pin, KeybindAction::ToggleAgentPin),
+        (&keybinds.show_agent_steps, KeybindAction::ShowAgentSteps),
         (&keybinds.reload_config, KeybindAction::ReloadConfig),
         (
             &keybinds.open_notification_target,

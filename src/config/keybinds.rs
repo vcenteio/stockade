@@ -405,6 +405,7 @@ pub struct Keybinds {
     pub toggle_sidebar: ActionKeybinds,
     pub toggle_agent_panel_scope: ActionKeybinds,
     pub toggle_agent_pin: ActionKeybinds,
+    pub show_agent_steps: ActionKeybinds,
     pub custom_commands: Vec<CustomCommandKeybind>,
 }
 
@@ -590,6 +591,7 @@ impl Config {
             toggle_sidebar: empty_action!(),
             toggle_agent_panel_scope: empty_action!(),
             toggle_agent_pin: empty_action!(),
+            show_agent_steps: empty_action!(),
             custom_commands: Vec::new(),
         };
 
@@ -744,6 +746,7 @@ impl Config {
                 source
             );
             apply_action!(keybinds.toggle_agent_pin, toggle_agent_pin, source);
+            apply_action!(keybinds.show_agent_steps, show_agent_steps, source);
 
             if source == field_source!(indexed) {
                 append_legacy_indexed_bindings(
