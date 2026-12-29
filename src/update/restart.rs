@@ -1,7 +1,58 @@
-//! The offer to stop running servers once a compatible new binary is installed.
+//! What happens to running servers once a compatible new binary is installed: the
+//! offer to stop them, and the instruction shown until they restart.
 
 use std::io::{self, BufRead, IsTerminal, Write};
 use std::path::Path;
+
+/// The command that ends the server a process of this session talks to.
+pub(crate) fn restart_command() -> String {
+    if !crate::session::explicit_session_requested() {
+        if let Ok(socket_path) = std::env::var(crate::api::SOCKET_PATH_ENV_VAR) {
+            return format!(
+                "{}={socket_path} stockade server stop",
+                crate::api::SOCKET_PATH_ENV_VAR
+            );
+        }
+    }
+    crate::session::local_stop_command()
+}
+
+/// Whether an endpoint's update command restarts the server instead of installing.
+fn is_restart_command(command: &str) -> bool {
+    command.ends_with("stockade server stop") || command.starts_with("stockade session stop ")
+}
+
+pub(crate) fn update_notice_label(install_command: &str) -> &'static str {
+    if is_restart_command(install_command) {
+        "restart to update"
+    } else {
+        "update ready"
+    }
+}
+
+pub(super) fn restart_instruction(command: &str) -> Option<String> {
+    is_restart_command(command).then(|| {
+        format!(
+            "already installed. when your agents are idle, run `{command}`, then start stockade again. this closes running panes"
+        )
+    })
+}
+
+/// Whether another file took the place of the binary this process runs from.
+pub(crate) fn installed_binary_was_replaced() -> bool {
+    std::env::current_exe().is_ok_and(|path| replaced_binary_path(&path).is_some_and(Path::exists))
+}
+
+/// Linux reports the path of an unlinked executable with this suffix.
+fn replaced_binary_path(path: &Path) -> Option<&Path> {
+    path.to_str()?.strip_suffix(" (deleted)").map(Path::new)
+}
+
+/// Whether the update a local server announces is already on disk, so only the
+/// server is old.
+pub(crate) fn announced_update_is_installed(announced: &str) -> bool {
+    announced == crate::build_info::version() || installed_binary_was_replaced()
+}
 
 #[cfg(not(windows))]
 pub(super) fn offer_to_stop_kept_servers(
@@ -135,5 +186,28 @@ mod tests {
         );
         assert_eq!(describe_agents(&agents[3..]), "1 agent, none working");
         assert_eq!(describe_agents(&[]), "no agents");
+    }
+
+    #[test]
+    fn the_notice_asks_for_a_restart_only_with_a_stop_command() {
+        for command in [
+            "stockade server stop",
+            "STOCKADE_SOCKET_PATH=/tmp/s stockade server stop",
+            "stockade session stop work",
+        ] {
+            assert_eq!(update_notice_label(command), "restart to update");
+            assert!(super::super::update_install_instruction(command).contains(command));
+        }
+        assert_eq!(update_notice_label("stockade update"), "update ready");
+        assert_eq!(restart_instruction("stockade update"), None);
+    }
+
+    #[test]
+    fn a_replaced_binary_is_recognized_by_its_unlinked_path() {
+        assert_eq!(
+            replaced_binary_path(Path::new("/bin/stockade (deleted)")),
+            Some(Path::new("/bin/stockade"))
+        );
+        assert_eq!(replaced_binary_path(Path::new("/bin/stockade")), None);
     }
 }

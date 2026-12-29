@@ -1314,3 +1314,40 @@ fn client_settings_preview_restore_and_endpoint_integrations_are_owned_by_overla
         })) if integration_messages == &["installed codex"]
     ));
 }
+
+#[test]
+fn an_installed_update_asks_for_a_restart_only_on_the_local_server() {
+    let mut endpoint_snapshot = snapshot();
+    endpoint_snapshot.update_available = Some(crate::build_info::version().to_string());
+    endpoint_snapshot.latest_release_notes_available = true;
+    endpoint_snapshot.release_notes = Some(crate::protocol::ClientShellReleaseNotes {
+        version: crate::build_info::version().to_string(),
+        body: "- One".into(),
+        preview: true,
+    });
+    let mut state = ClientShellState::new(ClientShellConfig::from_config(&Config::default()));
+    state.set_snapshot(Box::new(endpoint_snapshot.clone()));
+    state.set_pane_surface(surface());
+    let text = |state: &mut ClientShellState| {
+        let frame = state.compose(106, 30).expect("shell frame");
+        frame
+            .cells
+            .iter()
+            .map(|cell| cell.symbol.as_str())
+            .collect::<String>()
+    };
+
+    state.mode = ClientShellMode::Navigate;
+    assert!(text(&mut state).contains(" restart to update"));
+    state.toggle_global_menu();
+    let menu = text(&mut state);
+    assert!(menu.contains("● restart to update"));
+    assert!(!menu.contains("update ready"));
+
+    endpoint_snapshot.update_available = Some("99.0.0".into());
+    let mut state = ClientShellState::new(ClientShellConfig::from_config(&Config::default()));
+    state.set_snapshot(Box::new(endpoint_snapshot));
+    state.set_pane_surface(surface());
+    state.toggle_global_menu();
+    assert!(text(&mut state).contains("● update ready"));
+}

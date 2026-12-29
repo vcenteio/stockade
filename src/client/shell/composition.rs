@@ -131,7 +131,7 @@ impl ClientShellState {
             self.mode,
             None,
             self.endpoint_error.as_deref(),
-            false,
+            None,
             &self.config.keybinds,
             &self.config.palette,
         );
@@ -328,7 +328,10 @@ impl ClientShellState {
                 self.mode,
                 self.copy_mode.as_ref(),
                 self.endpoint_error.as_deref(),
-                snapshot.update_available.is_some(),
+                snapshot
+                    .update_available
+                    .is_some()
+                    .then(|| crate::update::update_notice_label(&snapshot.update_install_command)),
                 &self.config.keybinds,
                 &self.config.palette,
             )

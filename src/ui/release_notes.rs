@@ -165,7 +165,10 @@ fn release_notes_preview_line_entries<'a>(
                     "●",
                     Style::default().fg(p.accent).add_modifier(Modifier::BOLD),
                 ),
-                Span::styled(" update ready", title_style),
+                Span::styled(
+                    format!(" {}", crate::update::update_notice_label(install_command)),
+                    title_style,
+                ),
             ]),
         ),
         (instruction_width + 1, Line::from(instruction_spans)),

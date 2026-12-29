@@ -353,7 +353,7 @@ fn render_release_notes_overlay(
         subtitle_area.y,
         subtitle_area.width,
         if notes.preview {
-            "update ready"
+            crate::update::update_notice_label(install_command)
         } else {
             "what's new in this release"
         },
