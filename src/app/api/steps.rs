@@ -29,12 +29,12 @@ impl StepsPane {
     }
 
     fn definitions(&self) -> Result<Option<(PathBuf, Vec<StepDefinition>)>, StepsError> {
-        let Some(path) = self.cwd.as_deref().and_then(file::find) else {
+        let Some(dir) = self.cwd.as_deref().and_then(file::find) else {
             return Ok(None);
         };
-        let steps =
-            file::read(&path).map_err(|error| StepsError::new("invalid_steps_file", error))?;
-        Ok(Some((path, steps)))
+        file::read(&dir)
+            .map(Some)
+            .map_err(|error| StepsError::new("invalid_steps_file", error))
     }
 
     /// A task with the project's steps as they are now, not started yet.

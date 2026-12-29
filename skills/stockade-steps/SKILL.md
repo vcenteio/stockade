@@ -16,7 +16,7 @@ test "${STOCKADE_ENV:-}" = 1 && stockade steps list
 Stop here and work as usual when any of these is true:
 
 - `STOCKADE_ENV` is not `1`: you are not inside stockade.
-- `steps` is empty: the project has no `STEPS.md`. Do not create one or make up steps.
+- `steps` is empty: the project has no `STEPS.md` or `STEPS.local.md`. Do not create one or make up steps.
 - The request is a question or a quick look around, not a task.
 
 If the command itself fails, carry on with the work and mention it once. Never block on it.
@@ -53,7 +53,7 @@ Every command prints the whole list again. The user can add and remove steps whi
 
 - A step does not apply: `stockade steps skip "Docs" --reason "No user-facing change"`. Do not jump over it silently.
 - The task needs another step: `stockade steps add "Migrate data" --after "Code" --details "Dry run first"`. It applies to this task only.
-- Never edit `STEPS.md` for the sake of one task. Change it only when the user asks.
+- Never edit `STEPS.md` or `STEPS.local.md` for the sake of one task. Change it only when the user asks.
 
 Only the user removes steps. Tell them if one gets in the way.
 
