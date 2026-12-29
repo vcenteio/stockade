@@ -18,11 +18,16 @@ pub(crate) enum ResolvedTokenKind {
     Tab(String),
     Pane(String),
     Agent(String),
+    /// Position in the list and name.
+    Step(String, String),
     Jobs(String),
     StateAge(String),
     TerminalTitle(String),
     Branch(String),
-    GitStatus { ahead: usize, behind: usize },
+    GitStatus {
+        ahead: usize,
+        behind: usize,
+    },
     Custom(String),
 }
 
@@ -35,6 +40,7 @@ impl ResolvedTokenKind {
             | Self::Tab(value)
             | Self::Pane(value)
             | Self::Agent(value)
+            | Self::Step(_, value)
             | Self::Jobs(value)
             | Self::StateAge(value)
             | Self::TerminalTitle(value)
@@ -62,6 +68,7 @@ pub(crate) struct AgentTokenContext<'a> {
     pub(crate) tab: Option<&'a str>,
     pub(crate) pane: Option<&'a str>,
     pub(crate) agent_label: Option<&'a str>,
+    pub(crate) step: Option<(&'a str, &'a str)>,
     pub(crate) jobs: Option<&'a str>,
     pub(crate) state_age: Option<&'a str>,
     pub(crate) terminal_title: Option<&'a str>,
@@ -79,6 +86,11 @@ pub(crate) fn agent_rows(
         .rows_for_agent(context.canonical_agent)
         .iter()
         .filter_map(|row| {
+            // The step takes the place of the agent's name: a row has no room for both.
+            let shows_step = context.step.is_some()
+                && row
+                    .iter()
+                    .any(|token| *token.parts().0 == AgentSidebarToken::Step);
             let resolved = row
                 .iter()
                 .filter_map(|configured| {
@@ -100,9 +112,13 @@ pub(crate) fn agent_rows(
                         AgentSidebarToken::Pane => context
                             .pane
                             .map(|value| ResolvedTokenKind::Pane(value.to_string())),
+                        AgentSidebarToken::Agent if shows_step => None,
                         AgentSidebarToken::Agent => context
                             .agent_label
                             .map(|value| ResolvedTokenKind::Agent(value.to_string())),
+                        AgentSidebarToken::Step => context.step.map(|(position, name)| {
+                            ResolvedTokenKind::Step(position.to_string(), name.to_string())
+                        }),
                         AgentSidebarToken::Jobs => context
                             .jobs
                             .map(|value| ResolvedTokenKind::Jobs(value.to_string())),
@@ -235,6 +251,7 @@ mod tests {
             tab: entry.tab.as_deref(),
             pane: entry.pane.as_deref(),
             agent_label: entry.agent_label.as_deref(),
+            step: None,
             jobs: None,
             state_age: None,
             terminal_title: entry.terminal_title.as_deref(),

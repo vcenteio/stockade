@@ -16,6 +16,7 @@ pub(super) fn agent(pane_id: &str, workspace_id: &str) -> ClientShellAgent {
         state_change_seq: 1,
         state_changed_unix_ms: None,
         background_jobs: Default::default(),
+        step: None,
         state_labels: Vec::new(),
         tokens: Vec::new(),
         focused: false,

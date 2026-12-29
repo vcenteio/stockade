@@ -21,7 +21,7 @@ pub(super) struct AgentRow {
     pub(super) rows: Vec<Vec<crate::ui::ResolvedToken>>,
     pub(super) placement: AgentPlacement,
     /// Right side of a single-line row, longest first.
-    trailing: [Option<String>; 2],
+    trailing: Vec<String>,
 }
 
 impl AgentRow {
@@ -439,6 +439,15 @@ pub(super) fn agent_row(
     let state_age = agent
         .state_changed_unix_ms
         .map(|changed| super::agent_age::label(changed, crate::time::unix_ms()));
+    let shown_age = state_age
+        .clone()
+        .filter(|_| config.agents.shows_state_age());
+    let step = agent.step.as_ref().map(|step| {
+        (
+            format!("{}/{}", step.position, step.total),
+            step.name.as_str(),
+        )
+    });
     let rows = crate::ui::sidebar_agent_rows(
         &config.agents,
         crate::ui::AgentTokenContext {
@@ -450,6 +459,9 @@ pub(super) fn agent_row(
                 .as_deref()
                 .or_else(|| pane.and_then(|pane| pane.label.as_deref())),
             agent_label,
+            step: step
+                .as_ref()
+                .map(|(position, name)| (position.as_str(), *name)),
             jobs: jobs.as_deref(),
             state_age: state_age.as_deref(),
             terminal_title: agent.terminal_title.as_deref(),
@@ -465,23 +477,35 @@ pub(super) fn agent_row(
         focused: agent.focused,
         rows,
         placement: AgentPlacement::UNSORTED,
-        trailing: compact_trailing(
-            jobs.filter(|_| agent_is_waiting(agent))
-                .or_else(|| agent_label.map(str::to_owned)),
-            state_age.filter(|_| config.agents.shows_state_age()),
-        ),
+        trailing: match step.filter(|_| config.agents.shows_step()) {
+            Some((position, name)) => {
+                compact_trailing([format!("{position} {name}"), position], shown_age)
+            }
+            None => compact_trailing(
+                jobs.filter(|_| agent_is_waiting(agent))
+                    .or_else(|| agent_label.map(str::to_owned)),
+                shown_age,
+            ),
+        },
     })
 }
 
-fn compact_trailing(detail: Option<String>, age: Option<String>) -> [Option<String>; 2] {
-    match (detail, age) {
-        (Some(detail), Some(age)) => [Some(format!("{detail} {age}")), Some(age)],
-        (detail, age) => [detail.or(age), None],
-    }
+/// What a single-line row can show on its right side, the most complete first: each of the
+/// `details` with the age, then the age alone.
+fn compact_trailing(details: impl IntoIterator<Item = String>, age: Option<String>) -> Vec<String> {
+    let suffix = age
+        .as_ref()
+        .map(|age| format!(" {age}"))
+        .unwrap_or_default();
+    details
+        .into_iter()
+        .map(|detail| detail + &suffix)
+        .chain(age)
+        .collect()
 }
 
-/// Draw the right side of a single-line row and return the columns it took. The agent's
-/// name goes first when both do not fit.
+/// Draw the right side of a single-line row and return the columns it took: the most complete
+/// text that leaves room for the row's name, or else the shortest.
 fn render_compact_trailing(
     buffer: &mut Buffer,
     rect: Rect,
@@ -489,7 +513,6 @@ fn render_compact_trailing(
     row_style: Style,
     config: &ClientShellConfig,
 ) -> u16 {
-    let [full, short] = &row.trailing;
     let name_width = 1 + row.rows.first().map_or(0, |tokens| {
         crate::ui::resolved_token_spans(
             tokens,
@@ -506,7 +529,8 @@ fn render_compact_trailing(
         .sum::<usize>()
     });
     let fits = |text: &&String| name_width + 1 + display_width(text) <= rect.width as usize;
-    let Some(text) = full.as_ref().filter(fits).or(short.as_ref()) else {
+    let shortest = row.trailing.last().filter(|_| row.trailing.len() > 1);
+    let Some(text) = row.trailing.iter().find(fits).or(shortest) else {
         return 0;
     };
     let width = (display_width(text) as u16).min(rect.width);

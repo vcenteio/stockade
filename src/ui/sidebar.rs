@@ -121,6 +121,7 @@ pub(crate) fn resolved_token_spans(
             ResolvedTokenKind::Jobs(text) | ResolvedTokenKind::StateAge(text) => {
                 display_width(text)
             }
+            ResolvedTokenKind::Step(position, _) => display_width(position) + 1,
             ResolvedTokenKind::GitStatus { ahead, behind } => {
                 usize::from(*ahead > 0) * display_width(&format!("↑{ahead}"))
                     + usize::from(*behind > 0) * display_width(&format!("↓{behind}"))
@@ -138,6 +139,7 @@ pub(crate) fn resolved_token_spans(
             | ResolvedTokenKind::Tab(text)
             | ResolvedTokenKind::Pane(text)
             | ResolvedTokenKind::Agent(text)
+            | ResolvedTokenKind::Step(_, text)
             | ResolvedTokenKind::TerminalTitle(text)
             | ResolvedTokenKind::Branch(text)
             | ResolvedTokenKind::Custom(text) => display_width(text),
@@ -241,6 +243,10 @@ pub(crate) fn resolved_token_spans(
                     apply_token_style(secondary_style, token.style),
                 ))
             }
+            ResolvedTokenKind::Step(position, name) => spans.push(Span::styled(
+                format!("{position} {}", truncate_end(name, budgets[index])),
+                apply_token_style(secondary_style, token.style),
+            )),
             ResolvedTokenKind::Workspace(text) => spans.push(Span::styled(
                 truncate_end(text, budgets[index]),
                 apply_token_style(workspace_style, token.style),

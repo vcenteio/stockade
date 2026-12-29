@@ -1074,6 +1074,15 @@ pub struct ClientShellBackgroundJobs {
     pub waiting: bool,
 }
 
+/// The step of its task an agent is in.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ClientShellStep {
+    pub name: String,
+    pub position: u32,
+    pub total: u32,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ClientShellAgent {
     pub pane_id: String,
@@ -1093,6 +1102,8 @@ pub struct ClientShellAgent {
     pub state_changed_unix_ms: Option<u64>,
     #[serde(default)]
     pub background_jobs: ClientShellBackgroundJobs,
+    #[serde(default)]
+    pub step: Option<ClientShellStep>,
     pub state_labels: Vec<(String, String)>,
     pub tokens: Vec<(String, String)>,
     pub focused: bool,

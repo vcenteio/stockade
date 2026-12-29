@@ -175,6 +175,11 @@ pub(super) fn snapshot_with_completions(
                     running: u32::try_from(agent.background_jobs.len()).unwrap_or(u32::MAX),
                     waiting: agent.waiting,
                 },
+                step: agent.step.map(|step| protocol::ClientShellStep {
+                    name: step.name,
+                    position: step.position,
+                    total: step.total,
+                }),
                 state_labels,
                 tokens,
                 focused,
