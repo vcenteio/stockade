@@ -379,6 +379,18 @@ impl App {
             return None;
         }
         let pane = self.pane_metadata(ws_idx, pane_id)?;
+        let step = self
+            .agent_steps
+            .progress(
+                pane.agent.as_deref().unwrap_or_default(),
+                pane.agent_session.as_ref(),
+                &pane.pane_id,
+            )
+            .map(|step| crate::api::schema::AgentStep {
+                name: step.name.clone(),
+                position: step.position,
+                total: step.total,
+            });
         Some(crate::api::schema::AgentInfo {
             terminal_id: pane.terminal_id,
             name: terminal.agent_name.clone(),
@@ -402,6 +414,7 @@ impl App {
             state_changed_unix_ms: terminal.last_agent_state_change_unix_ms,
             background_jobs: terminal.background_jobs.jobs().to_vec(),
             waiting: terminal.background_jobs.waiting(),
+            step,
             completion_seq: terminal.last_agent_completion_seq,
             cwd: pane.cwd,
             foreground_cwd: pane.foreground_cwd,

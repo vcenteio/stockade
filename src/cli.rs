@@ -33,6 +33,7 @@ mod server;
 mod server_not_running;
 mod spec;
 mod status;
+mod steps;
 pub(crate) mod tab;
 mod target;
 mod title;
@@ -131,6 +132,7 @@ pub fn maybe_run(args: &[String]) -> std::io::Result<CommandOutcome> {
         "agent" => agent::run_agent_command(&args[2..])?,
         "terminal" => run_terminal_command(&args[2..])?,
         "pane" => pane::run_pane_command(&args[2..])?,
+        "steps" => steps::run_steps_command(&args[2..])?,
         "plugin" => plugin::run_plugin_command(&args[2..])?,
         "integration" => integration::run_integration_command(&args[2..])?,
         "session" => run_session_command(&args[2..])?,
@@ -149,6 +151,7 @@ fn api_group(name: &str) -> Option<clap::Command> {
         "notification" => notification::command(),
         "agent" => agent::command(),
         "pane" => pane::command(),
+        "steps" => steps::command(),
         "plugin" => plugin::command(),
         _ => return None,
     })

@@ -176,6 +176,7 @@ pub struct App {
     // False when startup could not pin every installation; cleanup could
     // otherwise reclaim files a restored consumer still uses.
     pub(crate) plugin_installation_cleanup_allowed: bool,
+    pub(crate) agent_steps: crate::agent_steps::AgentSteps,
 }
 
 pub(crate) const APP_EVENT_CHANNEL_CAPACITY: usize = 256;
@@ -633,6 +634,7 @@ impl App {
         let mut app = Self {
             plugin_installation_leases,
             plugin_installation_cleanup_allowed,
+            agent_steps: crate::agent_steps::AgentSteps::load(),
             config_diagnostic_deadline: None,
             toast_deadline: None,
             last_api_notification_at: None,

@@ -43,6 +43,7 @@ pub(super) fn command() -> Command {
         .subcommand(notification_command())
         .subcommand(agent_command())
         .subcommand(pane_command())
+        .subcommand(super::steps::command())
         .subcommand(terminal_command())
         .subcommand(session_command())
         .subcommand(integration_command())

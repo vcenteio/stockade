@@ -1,0 +1,427 @@
+use std::path::PathBuf;
+
+use super::responses::{encode_error, encode_success};
+use crate::agent_steps::file::{self, StepDefinition};
+use crate::agent_steps::task::{StepStatus, Task};
+use crate::agent_steps::StepsError;
+use crate::api::schema::{
+    AgentSessionInfo, ResponseResult, StepInfo, StepInfoStatus, StepsAddParams, StepsInfo,
+    StepsSetParams, StepsSkipParams, StepsStartParams, StepsTarget, StepsTask,
+};
+use crate::app::App;
+
+/// The pane a request is about, resolved.
+struct StepsPane {
+    pane_id: String,
+    agent: Option<String>,
+    session: Option<AgentSessionInfo>,
+    cwd: Option<PathBuf>,
+}
+
+impl StepsPane {
+    fn owner(&self) -> Option<String> {
+        let agent = self.agent.as_deref()?;
+        Some(crate::agent_steps::owner(
+            agent,
+            self.session.as_ref(),
+            &self.pane_id,
+        ))
+    }
+
+    fn definitions(&self) -> Result<Option<(PathBuf, Vec<StepDefinition>)>, StepsError> {
+        let Some(path) = self.cwd.as_deref().and_then(file::find) else {
+            return Ok(None);
+        };
+        let steps =
+            file::read(&path).map_err(|error| StepsError::new("invalid_steps_file", error))?;
+        Ok(Some((path, steps)))
+    }
+
+    /// A task with the project's steps as they are now.
+    fn new_task(&self, title: Option<String>, now: u64) -> Result<Task, StepsError> {
+        let Some((path, steps)) = self.definitions()? else {
+            let place = self
+                .cwd
+                .as_deref()
+                .map(|cwd| format!(" for {}", cwd.display()))
+                .unwrap_or_default();
+            return Err(StepsError::new(
+                "steps_file_not_found",
+                format!("there is no {}{place}", file::STEPS_FILE),
+            ));
+        };
+        Ok(Task::new(
+            self.agent.clone().unwrap_or_default(),
+            path.display().to_string(),
+            title,
+            steps,
+            now,
+        ))
+    }
+}
+
+impl App {
+    pub(super) fn handle_steps_list(&mut self, id: String, params: StepsTarget) -> String {
+        let result = self
+            .steps_pane(params.pane_id, params.cwd)
+            .and_then(|pane| {
+                let task = match pane.owner() {
+                    Some(owner) => self.agent_steps.active(&owner)?,
+                    None => None,
+                };
+                if let Some(task) = task {
+                    return Ok(task_info(pane.pane_id, &task, crate::time::unix_ms()));
+                }
+                let (file, steps) = match pane.definitions()? {
+                    Some((path, steps)) => (Some(path.display().to_string()), steps),
+                    None => (None, Vec::new()),
+                };
+                Ok(StepsInfo {
+                    pane_id: pane.pane_id,
+                    file,
+                    task: None,
+                    steps: steps
+                        .into_iter()
+                        .map(|step| StepInfo {
+                            name: step.name,
+                            status: StepInfoStatus::Pending,
+                            details: step.details,
+                            added: false,
+                            reason: None,
+                            spent_ms: 0,
+                        })
+                        .collect(),
+                })
+            });
+        respond(id, result)
+    }
+
+    pub(super) fn handle_steps_start(&mut self, id: String, params: StepsStartParams) -> String {
+        let title = params.title;
+        self.change_steps(id, params.pane_id, params.cwd, |pane, active, now| {
+            let task = pane.new_task(title, now)?;
+            Ok(active
+                .map(|mut old| {
+                    old.abandon(now);
+                    old
+                })
+                .into_iter()
+                .chain([task])
+                .collect())
+        })
+    }
+
+    pub(super) fn handle_steps_set(&mut self, id: String, params: StepsSetParams) -> String {
+        self.change_steps(id, params.pane_id, params.cwd, |pane, active, now| {
+            let mut task = active.map_or_else(|| pane.new_task(None, now), Ok)?;
+            task.go_to(&params.step, now)?;
+            Ok(vec![task])
+        })
+    }
+
+    pub(super) fn handle_steps_skip(&mut self, id: String, params: StepsSkipParams) -> String {
+        self.change_steps(id, params.pane_id, params.cwd, |pane, active, now| {
+            let mut task = active.map_or_else(|| pane.new_task(None, now), Ok)?;
+            task.skip(&params.step, Some(params.reason), now)?;
+            Ok(vec![task])
+        })
+    }
+
+    pub(super) fn handle_steps_add(&mut self, id: String, params: StepsAddParams) -> String {
+        self.change_steps(id, params.pane_id, params.cwd, |pane, active, now| {
+            let mut task = active.map_or_else(|| pane.new_task(None, now), Ok)?;
+            task.add(
+                &params.name,
+                params.details.as_deref(),
+                params.after.as_deref(),
+            )?;
+            Ok(vec![task])
+        })
+    }
+
+    pub(super) fn handle_steps_finish(&mut self, id: String, params: StepsTarget) -> String {
+        self.change_steps(id, params.pane_id, params.cwd, |_, active, now| {
+            let mut task =
+                active.ok_or_else(|| StepsError::new("no_task", "the agent is not on a task"))?;
+            task.finish(now);
+            Ok(vec![task])
+        })
+    }
+
+    fn change_steps(
+        &mut self,
+        id: String,
+        pane_id: Option<String>,
+        cwd: Option<String>,
+        change: impl FnOnce(&StepsPane, Option<Task>, u64) -> Result<Vec<Task>, StepsError>,
+    ) -> String {
+        let result = self.steps_pane(pane_id, cwd).and_then(|pane| {
+            let owner = pane.owner().ok_or_else(|| {
+                StepsError::new(
+                    "agent_not_found",
+                    format!("pane {} has no agent", pane.pane_id),
+                )
+            })?;
+            let now = crate::time::unix_ms();
+            let task = self
+                .agent_steps
+                .change(&owner, |active| change(&pane, active, now))?
+                .ok_or_else(|| StepsError::new("no_task", "the agent is not on a task"))?;
+            Ok(task_info(pane.pane_id, &task, now))
+        });
+        respond(id, result)
+    }
+
+    fn steps_pane(
+        &self,
+        pane_id: Option<String>,
+        cwd: Option<String>,
+    ) -> Result<StepsPane, StepsError> {
+        let info = self
+            .resolve_optional_pane(pane_id.as_deref())
+            .and_then(|(ws_idx, pane)| self.pane_metadata(ws_idx, pane))
+            .ok_or_else(|| {
+                let name = pane_id.as_deref().unwrap_or("with the focus");
+                StepsError::new("pane_not_found", format!("pane {name} not found"))
+            })?;
+        let cwd = cwd
+            .map(PathBuf::from)
+            .filter(|cwd| cwd.is_absolute())
+            .or_else(|| info.foreground_cwd.map(PathBuf::from))
+            .or_else(|| info.cwd.map(PathBuf::from));
+        Ok(StepsPane {
+            pane_id: info.pane_id,
+            agent: info.agent,
+            session: info.agent_session,
+            cwd,
+        })
+    }
+}
+
+fn respond(id: String, result: Result<StepsInfo, StepsError>) -> String {
+    match result {
+        Ok(steps) => encode_success(id, ResponseResult::Steps { steps }),
+        Err(error) => encode_error(id, error.code, error.message),
+    }
+}
+
+fn task_info(pane_id: String, task: &Task, now: u64) -> StepsInfo {
+    let current = task.current_index();
+    StepsInfo {
+        pane_id,
+        file: Some(task.file.clone()),
+        task: Some(StepsTask {
+            id: task.id.unwrap_or_default(),
+            title: task.title.clone(),
+            started_unix_ms: task.started_unix_ms,
+            finished_unix_ms: task.finished_unix_ms,
+        }),
+        steps: task
+            .steps
+            .iter()
+            .enumerate()
+            .map(|(index, step)| StepInfo {
+                name: step.name.clone(),
+                status: match step.status {
+                    _ if current == Some(index) => StepInfoStatus::Current,
+                    StepStatus::Pending => StepInfoStatus::Pending,
+                    StepStatus::Done => StepInfoStatus::Done,
+                    StepStatus::Skipped => StepInfoStatus::Skipped,
+                },
+                details: step.details.clone(),
+                added: step.added,
+                reason: step.note.clone(),
+                spent_ms: task.spent_ms(step, now),
+            })
+            .collect(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::{json, Value};
+
+    use super::*;
+    use crate::config::Config;
+    use crate::detect::{Agent, AgentState};
+    use crate::workspace::Workspace;
+
+    struct Fixture {
+        app: App,
+        pane_id: String,
+        repo: PathBuf,
+    }
+
+    impl Drop for Fixture {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.repo);
+        }
+    }
+
+    impl Fixture {
+        /// A pane without an agent, in a checkout without steps.
+        fn new() -> Self {
+            let (_api_tx, api_rx) = tokio::sync::mpsc::unbounded_channel();
+            let mut app = App::new(
+                &Config::default(),
+                crate::app::AppPolicy::TEST,
+                None,
+                api_rx,
+                crate::api::EventHub::default(),
+            );
+            app.state.workspaces = vec![Workspace::test_new("steps")];
+            app.state.ensure_test_terminals();
+            let pane = app.state.workspaces[0].tabs[0].root_pane;
+            let pane_id = app.public_pane_id(0, pane).unwrap();
+            let repo = crate::agent_steps::test_dir("api");
+            std::fs::create_dir(repo.join(".git")).unwrap();
+            Self { app, pane_id, repo }
+        }
+
+        fn with_agent() -> Self {
+            let mut fixture = Self::new();
+            let (_, pane_id) = fixture.app.parse_pane_id(&fixture.pane_id).unwrap();
+            fixture
+                .app
+                .handle_internal_event(crate::events::AppEvent::StateChanged {
+                    pane_id,
+                    agent: Some(Agent::Claude),
+                    state: AgentState::Working,
+                    visible_blocker: false,
+                    visible_working: true,
+                    process_exited: false,
+                    observed_at: std::time::Instant::now(),
+                });
+            fixture
+        }
+
+        fn write(&self, steps: &str) {
+            std::fs::write(self.repo.join("STEPS.md"), steps).unwrap();
+        }
+
+        /// The steps as "status name", or the error code.
+        fn call(&mut self, method: &str, params: Value) -> Result<Vec<String>, String> {
+            let mut request = json!({"id": "t", "method": method, "params": params});
+            request["params"]["pane_id"] = json!(self.pane_id);
+            request["params"]["cwd"] = json!(self.repo);
+            let response = self
+                .app
+                .handle_api_request(serde_json::from_value(request).unwrap());
+            let response: Value = serde_json::from_str(&response).unwrap();
+            if let Some(code) = response["error"]["code"].as_str() {
+                return Err(code.to_owned());
+            }
+            let steps = response["result"]["steps"]["steps"].as_array().unwrap();
+            Ok(steps
+                .iter()
+                .map(|step| {
+                    let text = |key: &str| step[key].as_str().unwrap().to_owned();
+                    format!("{} {}", text("status"), text("name"))
+                })
+                .collect())
+        }
+
+        fn shown(&self) -> Option<String> {
+            let step = self.app.collect_agent_infos().remove(0).step?;
+            Some(format!("{}/{} {}", step.position, step.total, step.name))
+        }
+    }
+
+    #[test]
+    fn an_agent_follows_the_steps_of_its_project() {
+        let mut fixture = Fixture::with_agent();
+        fixture.write("## Plan\n## Code\n## Tests\n");
+        assert_eq!(
+            fixture.call("steps.list", json!({})).unwrap(),
+            ["pending Plan", "pending Code", "pending Tests"]
+        );
+        assert_eq!(fixture.shown(), None, "looking does not start a task");
+
+        fixture
+            .call("steps.start", json!({"title": "Fix it"}))
+            .unwrap();
+        assert_eq!(fixture.shown().unwrap(), "1/3 Plan");
+        fixture.call("steps.set", json!({"step": "code"})).unwrap();
+        fixture.call("steps.add", json!({"name": "Bench"})).unwrap();
+        assert_eq!(fixture.shown().unwrap(), "2/4 Code");
+        fixture
+            .call(
+                "steps.skip",
+                json!({"step": "Bench", "reason": "no hot path"}),
+            )
+            .unwrap();
+
+        // The task has its own copy: the file may change meanwhile.
+        fixture.write("## Other\n");
+        assert_eq!(
+            fixture.call("steps.set", json!({"step": "Tests"})).unwrap(),
+            ["done Plan", "done Code", "skipped Bench", "current Tests"]
+        );
+        fixture.call("steps.finish", json!({})).unwrap();
+        assert_eq!(fixture.shown(), None);
+        assert_eq!(
+            fixture.call("steps.list", json!({})).unwrap(),
+            ["pending Other"]
+        );
+    }
+
+    #[test]
+    fn another_conversation_in_the_pane_starts_without_a_task() {
+        let mut fixture = Fixture::with_agent();
+        fixture.write("## Plan\n");
+        let (ws, pane) = fixture.app.parse_pane_id(&fixture.pane_id).unwrap();
+        let terminal = fixture.app.state.workspaces[ws]
+            .pane_state(pane)
+            .unwrap()
+            .attached_terminal_id
+            .clone();
+        let talk = |fixture: &mut Fixture, id: &str| {
+            let session = crate::agent_resume::PersistedAgentSession {
+                source: "herdr:claude".into(),
+                agent: "claude".into(),
+                session_ref: crate::agent_resume::AgentSessionRef::id(id).unwrap(),
+            };
+            let terminal = fixture.app.state.terminals.get_mut(&terminal).unwrap();
+            terminal.set_persisted_agent_session(session);
+        };
+        talk(&mut fixture, "first");
+        fixture.call("steps.start", json!({})).unwrap();
+        talk(&mut fixture, "second");
+        assert_eq!(fixture.shown(), None);
+        assert_eq!(
+            fixture.call("steps.finish", json!({})),
+            Err("no_task".into())
+        );
+        talk(&mut fixture, "first");
+        assert_eq!(fixture.shown().unwrap(), "1/1 Plan");
+    }
+
+    #[test]
+    fn projects_without_steps_and_panes_without_agents_are_told_apart() {
+        let mut fixture = Fixture::with_agent();
+        assert_eq!(
+            fixture.call("steps.list", json!({})),
+            Ok(Vec::<String>::new())
+        );
+        assert_eq!(
+            fixture.call("steps.start", json!({})),
+            Err("steps_file_not_found".into())
+        );
+        fixture.write("no headings");
+        assert_eq!(
+            fixture.call("steps.list", json!({})),
+            Err("invalid_steps_file".into())
+        );
+
+        let mut empty = Fixture::new();
+        empty.write("## Plan\n");
+        assert_eq!(
+            empty.call("steps.list", json!({})).unwrap(),
+            ["pending Plan"]
+        );
+        assert_eq!(
+            empty.call("steps.set", json!({"step": "Plan"})),
+            Err("agent_not_found".into())
+        );
+    }
+}
