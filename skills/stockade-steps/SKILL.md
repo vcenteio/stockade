@@ -29,7 +29,7 @@ If the command itself fails, carry on with the work and mention it once. Never b
    stockade steps start --title "Fix login redirect"
    ```
 
-   When `steps list` already shows a `task` and the user is continuing it, do not start another.
+   When `steps list` already shows a `task` with a `started_unix_ms` and the user is continuing it, do not start another. A `task` without one was prepared by the user: `start` begins it and keeps their changes.
 
 2. Read the `details` of the step with status `current` and do what they say. They are the project's instructions for that step.
 
@@ -47,7 +47,7 @@ If the command itself fails, carry on with the work and mention it once. Never b
    stockade steps done
    ```
 
-Every command prints the whole list again. The user can change it while you work, so go by the latest output.
+Every command prints the whole list again. The user can add and remove steps while you work, so go by the latest output. Leave steps with status `removed` alone: the user took them out of this task.
 
 ## When the task does not fit
 
@@ -55,7 +55,7 @@ Every command prints the whole list again. The user can change it while you work
 - The task needs another step: `stockade steps add "Migrate data" --after "Code" --details "Dry run first"`. It applies to this task only.
 - Never edit `STEPS.md` for the sake of one task. Change it only when the user asks.
 
-You cannot remove steps. Tell the user if one gets in the way.
+Only the user removes steps. Tell them if one gets in the way.
 
 ## Subagents
 

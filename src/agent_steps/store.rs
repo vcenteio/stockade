@@ -15,7 +15,8 @@ use super::StepsError;
 const BUSY_TIMEOUT: Duration = Duration::from_millis(250);
 
 /// Entry `n` takes the schema from version `n` to `n + 1`. Released entries never change.
-const MIGRATIONS: &[&str] = &["
+const MIGRATIONS: &[&str] = &[
+    "
 CREATE TABLE task (
     id INTEGER PRIMARY KEY,
     owner TEXT NOT NULL,
@@ -40,7 +41,9 @@ CREATE TABLE task_step (
     spent_ms INTEGER NOT NULL,
     PRIMARY KEY (task_id, id)
 );
-"];
+",
+    "ALTER TABLE task_step ADD COLUMN removed INTEGER NOT NULL DEFAULT 0;",
+];
 
 pub(crate) struct Store {
     connection: Connection,
@@ -139,7 +142,8 @@ fn load_active(transaction: &Transaction, owner: &str) -> Result<Option<Task>, S
                     title: row.get(3)?,
                     steps: Vec::new(),
                     current: step.zip(since.map(from_db)),
-                    started_unix_ms: from_db(row.get(6)?),
+                    // Zero stands for a task that has not started.
+                    started_unix_ms: Some(from_db(row.get(6)?)).filter(|ms| *ms > 0),
                     finished_unix_ms: None,
                 })
             },
@@ -150,7 +154,7 @@ fn load_active(transaction: &Transaction, owner: &str) -> Result<Option<Task>, S
     };
     task.steps = transaction
         .prepare(
-            "SELECT id, name, details, added, status, note, spent_ms
+            "SELECT id, name, details, added, status, note, spent_ms, removed
              FROM task_step WHERE task_id = ?1 ORDER BY position",
         )?
         .query_map([task.id], |row| {
@@ -162,6 +166,7 @@ fn load_active(transaction: &Transaction, owner: &str) -> Result<Option<Task>, S
                 status: status_from_db(&row.get::<_, String>(4)?),
                 note: row.get(5)?,
                 spent_ms: from_db(row.get(6)?),
+                removed: row.get(7)?,
             })
         })?
         .collect::<Result<_, _>>()?;
@@ -173,26 +178,29 @@ fn save(transaction: &Transaction, owner: &str, task: &mut Task) -> Result<(), S
         Some(id) => id,
         None => {
             transaction.execute(
-                "INSERT INTO task (owner, agent, file, title, started_ms) VALUES (?1, ?2, ?3, ?4, ?5)",
-                params![owner, task.agent, task.file, task.title, to_db(task.started_unix_ms)],
+                "INSERT INTO task (owner, agent, file, started_ms) VALUES (?1, ?2, ?3, 0)",
+                params![owner, task.agent, task.file],
             )?;
             transaction.last_insert_rowid()
         }
     };
     task.id = Some(id);
     transaction.execute(
-        "UPDATE task SET current_step = ?2, current_since_ms = ?3, finished_ms = ?4 WHERE id = ?1",
+        "UPDATE task SET current_step = ?2, current_since_ms = ?3, finished_ms = ?4,
+         started_ms = ?5, title = ?6 WHERE id = ?1",
         params![
             id,
             task.current.map(|(step, _)| step),
             task.current.map(|(_, since)| to_db(since)),
             task.finished_unix_ms.map(to_db),
+            to_db(task.started_unix_ms.unwrap_or(0)),
+            task.title,
         ],
     )?;
     transaction.execute("DELETE FROM task_step WHERE task_id = ?1", [id])?;
     let mut insert = transaction.prepare(
-        "INSERT INTO task_step (task_id, id, position, name, details, added, status, note, spent_ms)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+        "INSERT INTO task_step (task_id, id, position, name, details, added, status, note, spent_ms, removed)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
     )?;
     for (position, step) in (1_i64..).zip(&task.steps) {
         insert.execute(params![
@@ -205,6 +213,7 @@ fn save(transaction: &Transaction, owner: &str, task: &mut Task) -> Result<(), S
             status_to_db(step.status),
             step.note,
             to_db(step.spent_ms),
+            step.removed,
         ])?;
     }
     Ok(())
@@ -269,6 +278,7 @@ mod tests {
         task.go_to("Tests", 20).unwrap();
         task.skip("Docs", Some("none".into()), 30).unwrap();
         task.add("Ship", Some("Tag it."), None).unwrap();
+        task.remove("Code", 40).unwrap();
         let saved = Store::open(&path)
             .unwrap()
             .change("me", |_| Ok(vec![task]))
@@ -298,7 +308,10 @@ mod tests {
                 Ok(vec![old, test_task(3)])
             })
             .unwrap();
-        assert_eq!(store.active("me").unwrap().unwrap().started_unix_ms, 3);
+        assert_eq!(
+            store.active("me").unwrap().unwrap().started_unix_ms,
+            Some(3)
+        );
         let all: u32 = store
             .connection
             .query_row("SELECT count(*) FROM task", [], |row| row.get(0))
@@ -319,6 +332,26 @@ mod tests {
         });
         assert_eq!(result.unwrap_err().code, "step_not_found");
         assert_eq!(store.active("me").unwrap(), before);
+    }
+
+    #[test]
+    fn a_database_from_the_first_version_keeps_its_tasks() {
+        let dir = super::super::test_dir("upgrade");
+        let path = dir.join("stockade.db");
+        let first = Connection::open(&path).unwrap();
+        first.execute_batch(MIGRATIONS[0]).unwrap();
+        first
+            .execute_batch(
+                "PRAGMA user_version = 1;
+                 INSERT INTO task VALUES (1, 'me', 'claude', 'f', NULL, 1, 5, 5, NULL);
+                 INSERT INTO task_step VALUES (1, 1, 1, 'Plan', '', 0, 'pending', NULL, 0);",
+            )
+            .unwrap();
+        drop(first);
+        let task = Store::open(&path).unwrap().active("me").unwrap().unwrap();
+        assert_eq!(task.progress().unwrap().name, "Plan");
+        assert!(!task.steps[0].removed);
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

@@ -21,6 +21,8 @@ pub(crate) struct TaskStep {
     /// Only this task has the step; the project's file does not.
     pub(crate) added: bool,
     pub(crate) status: StepStatus,
+    /// The user took it out of this task. Its status stays for when it comes back.
+    pub(crate) removed: bool,
     /// Why the step was skipped.
     pub(crate) note: Option<String>,
     /// Time in the step before the current visit.
@@ -38,7 +40,8 @@ pub(crate) struct Task {
     pub(crate) steps: Vec<TaskStep>,
     /// Id of the step the agent is in and when it got there.
     pub(crate) current: Option<(i64, u64)>,
-    pub(crate) started_unix_ms: u64,
+    /// Missing while nobody works on it: the list can be changed before.
+    pub(crate) started_unix_ms: Option<u64>,
     pub(crate) finished_unix_ms: Option<u64>,
 }
 
@@ -51,14 +54,8 @@ pub(crate) struct StepProgress {
 }
 
 impl Task {
-    pub(crate) fn new(
-        agent: String,
-        file: String,
-        title: Option<String>,
-        definitions: Vec<StepDefinition>,
-        now: u64,
-    ) -> Self {
-        let steps: Vec<_> = (1..)
+    pub(crate) fn new(agent: String, file: String, definitions: Vec<StepDefinition>) -> Self {
+        let steps = (1..)
             .zip(definitions)
             .map(|(id, step)| TaskStep {
                 id,
@@ -66,6 +63,7 @@ impl Task {
                 details: step.details,
                 added: false,
                 status: StepStatus::Pending,
+                removed: false,
                 note: None,
                 spent_ms: 0,
             })
@@ -74,43 +72,50 @@ impl Task {
             id: None,
             agent,
             file,
-            title: title
-                .map(|title| clean_name(&title))
-                .filter(|title| !title.is_empty()),
-            current: steps.first().map(|step| (step.id, now)),
+            title: None,
+            current: None,
             steps,
-            started_unix_ms: now,
+            started_unix_ms: None,
             finished_unix_ms: None,
         }
     }
 
     pub(crate) fn progress(&self) -> Option<StepProgress> {
         let index = self.current_index()?;
+        let count = |steps: &[TaskStep]| {
+            let kept = steps.iter().filter(|step| !step.removed).count();
+            u32::try_from(kept).unwrap_or(u32::MAX)
+        };
         Some(StepProgress {
             name: self.steps[index].name.clone(),
-            position: u32::try_from(index + 1).unwrap_or(u32::MAX),
-            total: u32::try_from(self.steps.len()).unwrap_or(u32::MAX),
+            position: count(&self.steps[..=index]),
+            total: count(&self.steps),
         })
     }
 
     /// Move to `step`. Going forward finishes the current step and skips the pending ones in
     /// between; going back leaves the current one to be done again.
     pub(crate) fn go_to(&mut self, step: &str, now: u64) -> Result<(), StepsError> {
-        let target = self.find(step)?;
-        if let Some(from) = self.current_index() {
-            if from == target {
-                return Ok(());
-            }
-            self.leave_current(now);
-            if from < target {
-                self.steps[from].status = StepStatus::Done;
-                for passed in &mut self.steps[from + 1..target] {
-                    if passed.status == StepStatus::Pending {
-                        passed.status = StepStatus::Skipped;
-                    }
-                }
+        let target = self.find_kept(step)?;
+        let from = self.current_index();
+        if from == Some(target) {
+            return Ok(());
+        }
+        self.leave_current(now);
+        if let Some(from) = from.filter(|from| *from < target) {
+            self.steps[from].status = StepStatus::Done;
+        }
+        let passed = match from {
+            Some(from) => from + 1..target.max(from + 1),
+            None if self.started_unix_ms.is_none() => 0..target,
+            None => 0..0,
+        };
+        for step in &mut self.steps[passed] {
+            if step.status == StepStatus::Pending && !step.removed {
+                step.status = StepStatus::Skipped;
             }
         }
+        self.started_unix_ms.get_or_insert(now);
         self.enter(target, now);
         Ok(())
     }
@@ -122,7 +127,7 @@ impl Task {
         reason: Option<String>,
         now: u64,
     ) -> Result<(), StepsError> {
-        let target = self.find(step)?;
+        let target = self.find_kept(step)?;
         let was_current = self.current_index() == Some(target);
         if was_current {
             self.leave_current(now);
@@ -137,13 +142,48 @@ impl Task {
             })
             .filter(|reason| !reason.is_empty());
         if was_current {
-            let next = (target + 1..self.steps.len())
-                .find(|index| self.steps[*index].status == StepStatus::Pending);
-            if let Some(next) = next {
-                self.enter(next, now);
-            }
+            self.enter_next(target, now);
         }
         Ok(())
+    }
+
+    /// Take `step` out of this task. Only the user does this.
+    pub(crate) fn remove(&mut self, step: &str, now: u64) -> Result<(), StepsError> {
+        let target = self.find(step)?;
+        let was_current = self.current_index() == Some(target);
+        if was_current {
+            self.leave_current(now);
+        }
+        self.steps[target].removed = true;
+        if was_current {
+            self.enter_next(target, now);
+        }
+        Ok(())
+    }
+
+    /// Put a removed step back.
+    pub(crate) fn restore(&mut self, step: &str, now: u64) -> Result<(), StepsError> {
+        let target = self.find(step)?;
+        self.steps[target].removed = false;
+        // The task had run out of steps to be in.
+        let idle = self.started_unix_ms.is_some() && self.current.is_none();
+        if idle && self.steps[target].status == StepStatus::Pending {
+            self.enter(target, now);
+        }
+        Ok(())
+    }
+
+    /// Start the task at its first step, keeping changes made to the list before.
+    pub(crate) fn begin(&mut self, title: Option<String>, now: u64) {
+        self.title = clean_title(title);
+        self.started_unix_ms = Some(now);
+        let first = self
+            .steps
+            .iter()
+            .position(|step| step.status == StepStatus::Pending && !step.removed);
+        if let Some(first) = first {
+            self.enter(first, now);
+        }
     }
 
     /// Add a step to this task only, after `after` or else after the current step.
@@ -184,6 +224,7 @@ impl Task {
                 details: clean_details(details.unwrap_or_default()),
                 added: true,
                 status: StepStatus::Pending,
+                removed: false,
                 note: None,
                 spent_ms: 0,
             },
@@ -221,6 +262,17 @@ impl Task {
         }
     }
 
+    /// Go to the first step after `index` that is still to be done.
+    fn enter_next(&mut self, index: usize, now: u64) {
+        let next = (index + 1..self.steps.len()).find(|next| {
+            let step = &self.steps[*next];
+            step.status == StepStatus::Pending && !step.removed
+        });
+        if let Some(next) = next {
+            self.enter(next, now);
+        }
+    }
+
     fn enter(&mut self, index: usize, now: u64) {
         let step = &mut self.steps[index];
         step.status = StepStatus::Pending;
@@ -236,7 +288,21 @@ impl Task {
         self.current = None;
     }
 
-    /// A step by name, or by its position in the list.
+    fn find_kept(&self, step: &str) -> Result<usize, StepsError> {
+        let index = self.find(step)?;
+        if self.steps[index].removed {
+            return Err(StepsError::new(
+                "step_removed",
+                format!(
+                    "the user removed \"{}\" from this task",
+                    self.steps[index].name
+                ),
+            ));
+        }
+        Ok(index)
+    }
+
+    /// A step by name, or by its position among the ones that were not removed.
     fn find(&self, step: &str) -> Result<usize, StepsError> {
         let wanted = clean_name(step);
         let by_name = self
@@ -244,15 +310,16 @@ impl Task {
             .iter()
             .position(|candidate| same_name(&candidate.name, &wanted));
         let by_position = || {
-            let position = wanted.parse::<usize>().ok()?;
-            (1..=self.steps.len())
-                .contains(&position)
-                .then(|| position - 1)
+            let position = wanted.parse::<usize>().ok()?.checked_sub(1)?;
+            (0..self.steps.len())
+                .filter(|index| !self.steps[*index].removed)
+                .nth(position)
         };
         by_name.or_else(by_position).ok_or_else(|| {
             let names = self
                 .steps
                 .iter()
+                .filter(|step| !step.removed)
                 .map(|step| step.name.as_str())
                 .collect::<Vec<_>>()
                 .join(", ");
@@ -264,10 +331,18 @@ impl Task {
     }
 }
 
+fn clean_title(title: Option<String>) -> Option<String> {
+    title
+        .map(|title| clean_name(&title))
+        .filter(|title| !title.is_empty())
+}
+
 #[cfg(test)]
 pub(super) fn test_task(now: u64) -> Task {
     let steps = super::file::parse("## Plan\nThink.\n## Code\n## Tests\n## Docs\n").unwrap();
-    Task::new("claude".into(), "/repo/STEPS.md".into(), None, steps, now)
+    let mut task = Task::new("claude".into(), "/repo/STEPS.md".into(), steps);
+    task.begin(None, now);
+    task
 }
 
 #[cfg(test)]
@@ -340,6 +415,58 @@ mod tests {
             "step_exists"
         );
         assert_eq!(task.add(" ", None, None).unwrap_err().code, "invalid_step");
+    }
+
+    #[test]
+    fn removed_steps_do_not_count_and_agents_cannot_enter_them() {
+        let mut task = test_task(0);
+        task.remove("Code", 0).unwrap();
+        task.go_to("2", 1_000).unwrap();
+        assert_eq!(current(&task).unwrap(), "2/3 Tests");
+        assert_eq!(statuses(&task), [Done, Pending, Pending, Pending]);
+        assert_eq!(task.go_to("Code", 0).unwrap_err().code, "step_removed");
+        assert_eq!(task.skip("Code", None, 0).unwrap_err().code, "step_removed");
+
+        // Removing the current step moves on, and a step comes back as it was.
+        task.remove("Tests", 3_000).unwrap();
+        assert_eq!(current(&task).unwrap(), "2/2 Docs");
+        task.remove("Plan", 3_000).unwrap();
+        task.restore("Plan", 3_000).unwrap();
+        assert_eq!(task.steps[0].status, Done);
+        task.restore("Tests", 3_000).unwrap();
+        assert_eq!(task.steps[2].spent_ms, 2_000);
+        assert_eq!(current(&task).unwrap(), "3/3 Docs");
+    }
+
+    #[test]
+    fn a_task_left_without_steps_resumes_when_one_returns() {
+        let mut task = test_task(0);
+        for step in ["Plan", "Code", "Tests", "Docs"] {
+            task.remove(step, 0).unwrap();
+        }
+        assert_eq!(current(&task), None);
+        task.restore("Tests", 0).unwrap();
+        assert_eq!(current(&task).unwrap(), "1/1 Tests");
+    }
+
+    #[test]
+    fn changes_made_before_the_task_starts_are_kept() {
+        let steps = super::super::file::parse("## Plan\n## Code\n## Tests\n").unwrap();
+        let mut task = Task::new("claude".into(), String::new(), steps);
+        task.remove("Plan", 1).unwrap();
+        task.restore("Plan", 1).unwrap();
+        task.remove("Plan", 1).unwrap();
+        task.add("Bench", None, Some("Code")).unwrap();
+        assert_eq!(current(&task), None);
+        let mut jumped = task.clone();
+        task.begin(Some("Fix".into()), 9);
+        assert_eq!(current(&task).unwrap(), "1/3 Code");
+        assert_eq!(task.started_unix_ms, Some(9));
+
+        // Without an explicit start the steps before the first one were not done.
+        jumped.go_to("Tests", 9).unwrap();
+        assert_eq!(statuses(&jumped), [Pending, Skipped, Skipped, Pending]);
+        assert_eq!(jumped.started_unix_ms, Some(9));
     }
 
     #[test]

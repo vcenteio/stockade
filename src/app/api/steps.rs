@@ -6,7 +6,7 @@ use crate::agent_steps::task::{StepStatus, Task};
 use crate::agent_steps::StepsError;
 use crate::api::schema::{
     AgentSessionInfo, ResponseResult, StepInfo, StepInfoStatus, StepsAddParams, StepsInfo,
-    StepsSetParams, StepsSkipParams, StepsStartParams, StepsTarget, StepsTask,
+    StepsSetParams, StepsSkipParams, StepsStartParams, StepsStepTarget, StepsTarget, StepsTask,
 };
 use crate::app::App;
 
@@ -37,8 +37,8 @@ impl StepsPane {
         Ok(Some((path, steps)))
     }
 
-    /// A task with the project's steps as they are now.
-    fn new_task(&self, title: Option<String>, now: u64) -> Result<Task, StepsError> {
+    /// A task with the project's steps as they are now, not started yet.
+    fn new_task(&self) -> Result<Task, StepsError> {
         let Some((path, steps)) = self.definitions()? else {
             let place = self
                 .cwd
@@ -53,9 +53,7 @@ impl StepsPane {
         Ok(Task::new(
             self.agent.clone().unwrap_or_default(),
             path.display().to_string(),
-            title,
             steps,
-            now,
         ))
     }
 }
@@ -99,21 +97,22 @@ impl App {
     pub(super) fn handle_steps_start(&mut self, id: String, params: StepsStartParams) -> String {
         let title = params.title;
         self.change_steps(id, params.pane_id, params.cwd, |pane, active, now| {
-            let task = pane.new_task(title, now)?;
-            Ok(active
-                .map(|mut old| {
-                    old.abandon(now);
-                    old
-                })
-                .into_iter()
-                .chain([task])
-                .collect())
+            let (old, mut task) = match active {
+                Some(task) if task.started_unix_ms.is_none() => (None, task),
+                old => (old, pane.new_task()?),
+            };
+            task.begin(title, now);
+            let old = old.map(|mut old| {
+                old.abandon(now);
+                old
+            });
+            Ok(old.into_iter().chain([task]).collect())
         })
     }
 
     pub(super) fn handle_steps_set(&mut self, id: String, params: StepsSetParams) -> String {
         self.change_steps(id, params.pane_id, params.cwd, |pane, active, now| {
-            let mut task = active.map_or_else(|| pane.new_task(None, now), Ok)?;
+            let mut task = active.map_or_else(|| pane.new_task(), Ok)?;
             task.go_to(&params.step, now)?;
             Ok(vec![task])
         })
@@ -121,20 +120,36 @@ impl App {
 
     pub(super) fn handle_steps_skip(&mut self, id: String, params: StepsSkipParams) -> String {
         self.change_steps(id, params.pane_id, params.cwd, |pane, active, now| {
-            let mut task = active.map_or_else(|| pane.new_task(None, now), Ok)?;
+            let mut task = active.map_or_else(|| pane.new_task(), Ok)?;
             task.skip(&params.step, Some(params.reason), now)?;
             Ok(vec![task])
         })
     }
 
     pub(super) fn handle_steps_add(&mut self, id: String, params: StepsAddParams) -> String {
-        self.change_steps(id, params.pane_id, params.cwd, |pane, active, now| {
-            let mut task = active.map_or_else(|| pane.new_task(None, now), Ok)?;
+        self.change_steps(id, params.pane_id, params.cwd, |pane, active, _| {
+            let mut task = active.map_or_else(|| pane.new_task(), Ok)?;
             task.add(
                 &params.name,
                 params.details.as_deref(),
                 params.after.as_deref(),
             )?;
+            Ok(vec![task])
+        })
+    }
+
+    pub(super) fn handle_steps_remove(&mut self, id: String, params: StepsStepTarget) -> String {
+        self.change_steps(id, Some(params.pane_id), None, |pane, active, now| {
+            let mut task = active.map_or_else(|| pane.new_task(), Ok)?;
+            task.remove(&params.step, now)?;
+            Ok(vec![task])
+        })
+    }
+
+    pub(super) fn handle_steps_restore(&mut self, id: String, params: StepsStepTarget) -> String {
+        self.change_steps(id, Some(params.pane_id), None, |pane, active, now| {
+            let mut task = active.map_or_else(|| pane.new_task(), Ok)?;
+            task.restore(&params.step, now)?;
             Ok(vec![task])
         })
     }
@@ -223,6 +238,7 @@ fn task_info(pane_id: String, task: &Task, now: u64) -> StepsInfo {
             .map(|(index, step)| StepInfo {
                 name: step.name.clone(),
                 status: match step.status {
+                    _ if step.removed => StepInfoStatus::Removed,
                     _ if current == Some(index) => StepInfoStatus::Current,
                     StepStatus::Pending => StepInfoStatus::Pending,
                     StepStatus::Done => StepInfoStatus::Done,
@@ -362,6 +378,40 @@ mod tests {
         assert_eq!(
             fixture.call("steps.list", json!({})).unwrap(),
             ["pending Other"]
+        );
+    }
+
+    #[test]
+    fn the_user_changes_the_list_before_and_during_the_task() {
+        let mut fixture = Fixture::with_agent();
+        fixture.write("## Plan\n## Code\n## Docs\n");
+        fixture
+            .call("steps.add", json!({"name": "Bench", "after": "Code"}))
+            .unwrap();
+        fixture
+            .call("steps.remove", json!({"step": "Plan"}))
+            .unwrap();
+        assert_eq!(fixture.shown(), None, "the agent has not started");
+        assert_eq!(
+            fixture
+                .call("steps.start", json!({"title": "Fix"}))
+                .unwrap(),
+            [
+                "removed Plan",
+                "current Code",
+                "pending Bench",
+                "pending Docs"
+            ]
+        );
+        assert_eq!(fixture.shown().unwrap(), "1/3 Code");
+        fixture
+            .call("steps.restore", json!({"step": "Plan"}))
+            .unwrap();
+        assert_eq!(fixture.shown().unwrap(), "2/4 Code");
+        // The next task starts from the file again.
+        assert_eq!(
+            fixture.call("steps.start", json!({})).unwrap(),
+            ["current Plan", "pending Code", "pending Docs"]
         );
     }
 

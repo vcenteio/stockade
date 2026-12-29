@@ -255,6 +255,32 @@ mod tests {
             Some("f5e4a3e01453ae7b188f127ce951c12c20e0bebcc17cc364eeb6d1a01fd5bf81")
         );
 
+        let steps: BTreeMap<_, _> = [
+            (
+                "steps.add",
+                "375c51a87859113b15f853dec312214226d3712abf06c89d62ccef5f81438e87",
+            ),
+            (
+                "steps.list",
+                "8d35fb6e502b45d30cc9b61b4be38f6a9ad15820581cec029a57eed51766b4e7",
+            ),
+            (
+                "steps.remove",
+                "4731988f8fcd2341eefc0a20f4ce924a12869b25267b010dc1b759b6d3f165bb",
+            ),
+            (
+                "steps.restore",
+                "69cf96e658a08fa06bf7d6aa88d91ef5c0812a7fcb0bf847810ae734cffe0780",
+            ),
+        ]
+        .map(|(method, digest)| (method, Some(digest.to_owned())))
+        .into();
+        let actual_steps: BTreeMap<_, _> = steps
+            .keys()
+            .map(|method| (*method, actual.remove(*method)))
+            .collect();
+        assert_eq!(actual_steps, steps);
+
         assert_eq!(
             actual, expected,
             "an existing endpoint method changed shape; add load-bearing behavior as a new advertised method or explicitly gate new fields"

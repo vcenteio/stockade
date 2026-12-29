@@ -102,6 +102,13 @@ crate::cli::projection::cli_params! {
     }
 }
 
+/// A step of the agent's task, for changes only the user makes.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+pub struct StepsStepTarget {
+    pub pane_id: String,
+    pub step: String,
+}
+
 /// The task an agent is on and its steps. Without a task, the steps a new one would get.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct StepsInfo {
@@ -119,7 +126,9 @@ pub struct StepsTask {
     pub id: i64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub title: Option<String>,
-    pub started_unix_ms: u64,
+    /// Absent while the agent has not started on it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub started_unix_ms: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub finished_unix_ms: Option<u64>,
 }
@@ -148,6 +157,11 @@ pub enum StepInfoStatus {
     Current,
     Done,
     Skipped,
+    /// The user took the step out of this task.
+    Removed,
+    /// A status this version does not know.
+    #[serde(other)]
+    Unknown,
 }
 
 /// The step an agent is in, for lists of agents.

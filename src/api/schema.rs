@@ -127,11 +127,13 @@ operations::define_operations! {
     PaneReportAgentSession(PaneReportAgentSessionParams) => "pane.report_agent_session", true, false;
     PaneReportMetadata(PaneReportMetadataParams) => "pane.report_metadata", true, false;
     PaneReportBackgroundJobs(PaneReportBackgroundJobsParams) => "pane.report_background_jobs", true, false;
-    StepsList(StepsTarget) => "steps.list", false, false;
+    StepsList(StepsTarget) => "steps.list", false, true;
     StepsStart(StepsStartParams) => "steps.start", true, false;
     StepsSet(StepsSetParams) => "steps.set", true, false;
     StepsSkip(StepsSkipParams) => "steps.skip", true, false;
-    StepsAdd(StepsAddParams) => "steps.add", true, false;
+    StepsAdd(StepsAddParams) => "steps.add", true, true;
+    StepsRemove(StepsStepTarget) => "steps.remove", true, true;
+    StepsRestore(StepsStepTarget) => "steps.restore", true, true;
     StepsFinish(StepsTarget) => "steps.finish", true, false;
     PaneClearAgentAuthority(PaneClearAgentAuthorityParams) => "pane.clear_agent_authority", true, false;
     PaneReleaseAgent(PaneReleaseAgentParams) => "pane.release_agent", true, false;
