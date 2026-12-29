@@ -150,9 +150,10 @@ herdr steps set <step> [--pane ID]
 herdr steps skip <step> --reason TEXT [--pane ID]
 herdr steps add <name> [--details TEXT] [--after STEP] [--pane ID]
 herdr steps done [--pane ID]
+herdr steps skill
 ```
 
-Agents use these commands to report their place in the project's `STEPS.md`, where every `## ` heading is a step. Commands default to the pane they run in. `start` copies the steps into a new task and `set` moves to one, by name or position. Moving forward marks the step left behind as done and the pending ones in between as skipped. `skip` and `add` change this task only, never the file.
+Agents use these commands to report their place in the project's `STEPS.md`, where every `## ` heading is a step. Commands default to the pane they run in. `start` copies the steps into a new task and `set` moves to one, by name or position. Moving forward marks the step left behind as done and the pending ones in between as skipped. `skip` and `add` change this task only, never the file. `skill` prints the agent skill.
 
 ## Sessions
 
