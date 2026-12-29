@@ -951,6 +951,7 @@ fn sidebar_scrollbars_use_proportional_shared_geometry_and_drag() {
             state_change_seq: index,
             state_changed_unix_ms: None,
             background_jobs: Default::default(),
+            step: None,
             state_labels: Vec::new(),
             tokens: Vec::new(),
             focused: false,

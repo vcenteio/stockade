@@ -368,7 +368,7 @@ The expanded desktop sidebar renders each inner array in `rows` as one line. The
 row_gap = 0
 rows = [
   ["state_icon", "machine", "workspace", "tab"],
-  ["agent", "jobs", "state_age"],
+  ["step", "agent", "jobs", "state_age"],
 ]
 
 [ui.sidebar.spaces]
@@ -388,6 +388,7 @@ Agent rows accept these built-in tokens:
 - `tab` — tab name when available.
 - `pane` — pane name when available.
 - `agent` — detected or reported agent display name.
+- `step` — the step of `STEPS.md` the agent is in, such as `3/5 Tests`. It takes the place of `agent` in its row. Hidden when the project has no `STEPS.md` or the agent reports no step.
 - `jobs` — background jobs the agent left running, such as `2 jobs`. Hidden when there are none or the integration does not report them.
 - `state_age` — time in the current state, such as `4m` or `2h`. Hidden until the first state change.
 - `terminal_title` — latest OSC 0/2 terminal title after safety normalization.

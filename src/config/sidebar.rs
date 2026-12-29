@@ -113,6 +113,7 @@ pub enum AgentSidebarToken {
     Tab,
     Pane,
     Agent,
+    Step,
     Jobs,
     StateAge,
     TerminalTitle,
@@ -279,6 +280,7 @@ fn agent_token_name(token: &AgentSidebarToken) -> String {
         AgentSidebarToken::Tab => "tab".into(),
         AgentSidebarToken::Pane => "pane".into(),
         AgentSidebarToken::Agent => "agent".into(),
+        AgentSidebarToken::Step => "step".into(),
         AgentSidebarToken::Jobs => "jobs".into(),
         AgentSidebarToken::StateAge => "state_age".into(),
         AgentSidebarToken::TerminalTitle => "terminal_title".into(),
@@ -340,6 +342,7 @@ impl<'de> Deserialize<'de> for AgentSidebarToken {
                 ("tab", Self::Tab),
                 ("pane", Self::Pane),
                 ("agent", Self::Agent),
+                ("step", Self::Step),
                 ("jobs", Self::Jobs),
                 ("state_age", Self::StateAge),
                 ("terminal_title", Self::TerminalTitle),
@@ -445,11 +448,19 @@ impl AgentsSidebarConfig {
 
 impl AgentsSidebarConfig {
     pub(crate) fn shows_state_age(&self) -> bool {
+        self.shows(&AgentSidebarToken::StateAge)
+    }
+
+    pub(crate) fn shows_step(&self) -> bool {
+        self.shows(&AgentSidebarToken::Step)
+    }
+
+    fn shows(&self, wanted: &AgentSidebarToken) -> bool {
         self.rows
             .iter()
             .chain(self.rows_by_agent.values().flatten())
             .flatten()
-            .any(|token| matches!(token.parts().0, AgentSidebarToken::StateAge))
+            .any(|token| token.parts().0 == wanted)
     }
 }
 
@@ -464,6 +475,7 @@ impl Default for AgentsSidebarConfig {
                     AgentSidebarToken::Tab,
                 ],
                 vec![
+                    AgentSidebarToken::Step,
                     AgentSidebarToken::Agent,
                     AgentSidebarToken::Jobs,
                     AgentSidebarToken::StateAge,
@@ -519,6 +531,7 @@ mod tests {
                     AgentSidebarToken::Tab,
                 ],
                 vec![
+                    AgentSidebarToken::Step,
                     AgentSidebarToken::Agent,
                     AgentSidebarToken::Jobs,
                     AgentSidebarToken::StateAge
