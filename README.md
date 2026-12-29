@@ -64,6 +64,14 @@ Run `just test`.
 
 The agent panel then shows the step each agent is in, such as `3/3 Tests`, instead of the agent's name. The `stockade-steps` skill, installed next to the other one, tells agents to follow the file and report with `stockade steps`. A task can skip steps or get its own without changing the file. Projects without a `STEPS.md` are not affected.
 
+Agents do not always load the skill by themselves, smaller models least of all. A line in the project's `CLAUDE.md` or `AGENTS.md` makes sure they do:
+
+```markdown
+Follow the steps in STEPS.md for every task and report them with the stockade-steps skill.
+```
+
+To keep Claude Code from asking about every report, allow `Bash(stockade steps:*)` in its settings.
+
 Press `prefix+shift+s`, or right-click an agent and choose `Show steps`, to see all the steps with their instructions and the time spent in each. There you can also add steps to the current task or remove them, which leaves the files alone.
 
 For steps of your own, write a `STEPS.local.md` next to `STEPS.md` and keep it out of git. Each step says where it goes, or comes last:
