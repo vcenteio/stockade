@@ -64,6 +64,17 @@ Run `just test`.
 
 The agent panel then shows the step each agent is in, such as `3/3 Tests`, instead of the agent's name. The `stockade-steps` skill, installed next to the other one, tells agents to follow the file and report with `stockade steps`. A task can skip steps or get its own without changing the file. Projects without a `STEPS.md` are not affected.
 
+For steps of your own, write a `STEPS.local.md` next to `STEPS.md` and keep it out of git. Each step says where it goes, or comes last:
+
+```markdown
+## Benchmark
+After: Code
+
+Run `just bench` and compare with `main`.
+```
+
+`Before: Code` works too.
+
 Progress is kept in `~/.local/state/stockade/stockade.db` (SQLite), so it survives restarts.
 
 ### Next to herdr

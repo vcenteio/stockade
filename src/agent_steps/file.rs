@@ -2,10 +2,14 @@
 //!
 //! Every `## ` heading is a step and the text below it tells the agent what to do there.
 //! Anything before the first one is for people and is ignored.
+//!
+//! `STEPS.local.md`, next to it, holds steps of one user. Its steps say where they go with a
+//! first line such as `After: Tests` or `Before: Plan`, and otherwise come last.
 
 use std::path::{Path, PathBuf};
 
 pub(crate) const STEPS_FILE: &str = "STEPS.md";
+pub(crate) const LOCAL_STEPS_FILE: &str = "STEPS.local.md";
 pub(crate) const MAX_STEPS: usize = 50;
 pub(crate) const MAX_NAME_CHARS: usize = 60;
 pub(crate) const MAX_DETAILS_CHARS: usize = 4000;
@@ -17,14 +21,16 @@ pub(crate) struct StepDefinition {
     pub(crate) details: String,
 }
 
-/// The steps file for work in `cwd`: the closest one up to the root of its git checkout.
+/// The directory with the steps for work in `cwd`: the closest one up to the root of its git checkout.
 /// Outside a checkout only `cwd` counts, so a file in a home directory applies to nothing else.
 pub(crate) fn find(cwd: &Path) -> Option<PathBuf> {
     let root = cwd.ancestors().find(|dir| dir.join(".git").exists());
     for dir in cwd.ancestors() {
-        let file = dir.join(STEPS_FILE);
-        if file.is_file() {
-            return Some(file);
+        if [STEPS_FILE, LOCAL_STEPS_FILE]
+            .iter()
+            .any(|name| dir.join(name).is_file())
+        {
+            return Some(dir.to_owned());
         }
         if root.is_none_or(|root| root == dir) {
             break;
@@ -33,7 +39,89 @@ pub(crate) fn find(cwd: &Path) -> Option<PathBuf> {
     None
 }
 
-pub(crate) fn read(path: &Path) -> Result<Vec<StepDefinition>, String> {
+/// The project's steps in `dir` with the user's own among them, and the main file.
+pub(crate) fn read(dir: &Path) -> Result<(PathBuf, Vec<StepDefinition>), String> {
+    let (shared, local) = (dir.join(STEPS_FILE), dir.join(LOCAL_STEPS_FILE));
+    if !local.is_file() {
+        let steps = read_file(&shared)?;
+        return Ok((shared, steps));
+    }
+    let own = read_file(&local)?;
+    if !shared.is_file() {
+        let steps = merge(Vec::new(), own);
+        return Ok((
+            local.clone(),
+            steps.map_err(|error| format!("{}: {error}", local.display()))?,
+        ));
+    }
+    let steps =
+        merge(read_file(&shared)?, own).map_err(|error| format!("{}: {error}", local.display()))?;
+    Ok((shared, steps))
+}
+
+/// Put the user's `own` steps where they ask to be. Several that name the same step keep the
+/// order they are written in.
+fn merge(
+    mut steps: Vec<StepDefinition>,
+    own: Vec<StepDefinition>,
+) -> Result<Vec<StepDefinition>, String> {
+    // The name of the step each one was put after.
+    let mut placed: Vec<(String, String)> = Vec::new();
+    for mut step in own {
+        if steps.iter().any(|other| same_name(&other.name, &step.name)) {
+            return Err(format!("the project already has a step \"{}\"", step.name));
+        }
+        let place = take_place(&mut step.details);
+        let find = |steps: &[StepDefinition], name: &str| {
+            steps
+                .iter()
+                .position(|other| same_name(&other.name, name))
+                .ok_or_else(|| format!("\"{}\" refers to an unknown step \"{name}\"", step.name))
+        };
+        let index = match &place {
+            None => steps.len(),
+            Some(Place::Before(name)) => find(&steps, name)?,
+            Some(Place::After(name)) => {
+                let mut index = find(&steps, name)? + 1;
+                while steps.get(index).is_some_and(|next| {
+                    placed
+                        .iter()
+                        .any(|(own, after)| *own == next.name && same_name(after, name))
+                }) {
+                    index += 1;
+                }
+                placed.push((step.name.clone(), name.clone()));
+                index
+            }
+        };
+        steps.insert(index, step);
+    }
+    if steps.len() > MAX_STEPS {
+        return Err(format!("there are more than {MAX_STEPS} steps in all"));
+    }
+    Ok(steps)
+}
+
+enum Place {
+    After(String),
+    Before(String),
+}
+
+/// Take the line that places a step out of its instructions.
+fn take_place(details: &mut String) -> Option<Place> {
+    let (line, rest) = details.split_once('\n').unwrap_or((details, ""));
+    let (key, name) = line.split_once(':')?;
+    let name = clean_name(name);
+    let place = match key.trim().to_ascii_lowercase().as_str() {
+        "after" => Place::After(name),
+        "before" => Place::Before(name),
+        _ => return None,
+    };
+    *details = rest.trim_start().to_owned();
+    Some(place)
+}
+
+fn read_file(path: &Path) -> Result<Vec<StepDefinition>, String> {
     let describe = |error: std::io::Error| format!("cannot read {}: {error}", path.display());
     let size = std::fs::metadata(path).map_err(describe)?.len();
     if size > MAX_FILE_BYTES {
@@ -192,6 +280,37 @@ mod tests {
     }
 
     #[test]
+    fn personal_steps_go_where_they_ask() {
+        let dir = super::super::test_dir("local");
+        let write = |name: &str, text: &str| std::fs::write(dir.join(name), text).unwrap();
+        let read = || {
+            let (file, steps) = read(&dir)?;
+            let names: Vec<_> = steps.iter().map(|step| step.name.clone()).collect();
+            let name = file.file_name().unwrap().to_string_lossy().into_owned();
+            Ok::<_, String>((name, names.join(" "), steps))
+        };
+        write(LOCAL_STEPS_FILE, "## Mine\n");
+        assert_eq!(read().unwrap().0, LOCAL_STEPS_FILE);
+
+        write(STEPS_FILE, "## Plan\n## Code\n## Tests\n");
+        write(
+            LOCAL_STEPS_FILE,
+            "## Bench\nafter: code\n\nRun it.\n## Lint\nAfter: Code\n## Read\nBefore: Plan\n## Note\nWhen: done\n",
+        );
+        let (file, names, steps) = read().unwrap();
+        assert_eq!(file, STEPS_FILE);
+        assert_eq!(names, "Read Plan Code Bench Lint Tests Note");
+        assert_eq!(steps[3].details, "Run it.");
+        assert_eq!(steps[6].details, "When: done");
+
+        write(LOCAL_STEPS_FILE, "## Bench\nAfter: Deploy\n");
+        assert!(read().unwrap_err().contains("unknown step \"Deploy\""));
+        write(LOCAL_STEPS_FILE, "## plan\n");
+        assert!(read().unwrap_err().contains("already has a step"));
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
     fn the_closest_file_up_to_the_checkout_root_applies() {
         let dir = super::super::test_dir("find");
         let repo = dir.join("repo");
@@ -203,9 +322,9 @@ mod tests {
         std::fs::create_dir(repo.join(".git")).unwrap();
         assert_eq!(find(&nested), None);
         std::fs::write(repo.join(STEPS_FILE), "## Plan\n").unwrap();
-        assert_eq!(find(&nested), Some(repo.join(STEPS_FILE)));
-        std::fs::write(repo.join("app").join(STEPS_FILE), "## App\n").unwrap();
-        assert_eq!(find(&nested), Some(repo.join("app").join(STEPS_FILE)));
+        assert_eq!(find(&nested), Some(repo.clone()));
+        std::fs::write(repo.join("app").join(LOCAL_STEPS_FILE), "## App\n").unwrap();
+        assert_eq!(find(&nested), Some(repo.join("app")));
         std::fs::remove_dir_all(dir).unwrap();
     }
 }
