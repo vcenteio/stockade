@@ -4109,6 +4109,22 @@
           },
           "type": "object"
         },
+        "StepsStepTarget": {
+          "description": "A step of the agent's task, for changes only the user makes.",
+          "properties": {
+            "pane_id": {
+              "type": "string"
+            },
+            "step": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "pane_id",
+            "step"
+          ],
+          "type": "object"
+        },
         "StepsTarget": {
           "properties": {
             "cwd": {
@@ -6293,6 +6309,38 @@
             },
             "params": {
               "$ref": "#/schemas/request/$defs/StepsAddParams"
+            }
+          },
+          "required": [
+            "method",
+            "params"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "method": {
+              "const": "steps.remove",
+              "type": "string"
+            },
+            "params": {
+              "$ref": "#/schemas/request/$defs/StepsStepTarget"
+            }
+          },
+          "required": [
+            "method",
+            "params"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "method": {
+              "const": "steps.restore",
+              "type": "string"
+            },
+            "params": {
+              "$ref": "#/schemas/request/$defs/StepsStepTarget"
             }
           },
           "required": [
@@ -11010,13 +11058,27 @@
           "type": "object"
         },
         "StepInfoStatus": {
-          "enum": [
-            "pending",
-            "current",
-            "done",
-            "skipped"
-          ],
-          "type": "string"
+          "oneOf": [
+            {
+              "enum": [
+                "pending",
+                "current",
+                "done",
+                "skipped"
+              ],
+              "type": "string"
+            },
+            {
+              "const": "removed",
+              "description": "The user took the step out of this task.",
+              "type": "string"
+            },
+            {
+              "const": "unknown",
+              "description": "A status this version does not know.",
+              "type": "string"
+            }
+          ]
         },
         "StepsInfo": {
           "description": "The task an agent is on and its steps. Without a task, the steps a new one would get.",
@@ -11069,9 +11131,13 @@
               "type": "integer"
             },
             "started_unix_ms": {
+              "description": "Absent while the agent has not started on it.",
               "format": "uint64",
               "minimum": 0,
-              "type": "integer"
+              "type": [
+                "integer",
+                "null"
+              ]
             },
             "title": {
               "type": [
@@ -11081,8 +11147,7 @@
             }
           },
           "required": [
-            "id",
-            "started_unix_ms"
+            "id"
           ],
           "type": "object"
         },

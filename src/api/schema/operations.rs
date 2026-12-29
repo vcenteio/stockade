@@ -200,6 +200,8 @@ mod tests {
             "steps.set",
             "steps.skip",
             "steps.add",
+            "steps.remove",
+            "steps.restore",
             "steps.finish",
             "pane.clear_agent_authority",
             "pane.release_agent",

@@ -1226,6 +1226,8 @@ impl App {
             Method::StepsSet(params) => return self.handle_steps_set(request.id, params),
             Method::StepsSkip(params) => return self.handle_steps_skip(request.id, params),
             Method::StepsAdd(params) => return self.handle_steps_add(request.id, params),
+            Method::StepsRemove(params) => return self.handle_steps_remove(request.id, params),
+            Method::StepsRestore(params) => return self.handle_steps_restore(request.id, params),
             Method::StepsFinish(params) => return self.handle_steps_finish(request.id, params),
             Method::PaneClearAgentAuthority(params) => {
                 return self.handle_pane_clear_agent_authority(request.id, params);
