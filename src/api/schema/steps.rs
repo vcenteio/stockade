@@ -1,0 +1,159 @@
+use serde::{Deserialize, Serialize};
+
+use crate::cli::pane::bindings::text;
+use crate::cli::projection::{optional_text, Field, Input};
+
+fn pane() -> Field<Option<String>> {
+    Field::new(None).input(
+        Input::value("pane", "ID", |slot, value| {
+            *slot = Some(crate::cli::normalize_pane_id(value));
+            Ok(())
+        })
+        .help("Pane of the agent (default: the pane this runs in)"),
+    )
+}
+
+/// Filled in by the CLI from its own directory; not an option.
+fn cwd() -> Field<Option<String>> {
+    Field::new(None)
+}
+
+fn step() -> Field<String> {
+    Field::new(String::new()).input(
+        Input::positional("step", 0, |slot, value| {
+            *slot = value.to_owned();
+            Ok(())
+        })
+        .value_name("STEP"),
+    )
+}
+
+crate::cli::projection::cli_params! {
+    #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+    pub struct StepsTarget => StepsTargetProjection {
+        /// The focused pane when omitted.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub pane_id: Option<String> => pane(),
+        /// Where to look for the project's STEPS.md. The pane's directory when omitted.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub cwd: Option<String> => cwd(),
+    }
+}
+
+crate::cli::projection::cli_params! {
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+    pub struct StepsStartParams => StepsStartProjection {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub pane_id: Option<String> => pane(),
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub cwd: Option<String> => cwd(),
+        /// What the task is about.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub title: Option<String> => Field::new(None).input(optional_text("title", "TEXT")),
+    }
+}
+
+crate::cli::projection::cli_params! {
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+    pub struct StepsSetParams => StepsSetProjection {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub pane_id: Option<String> => pane(),
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub cwd: Option<String> => cwd(),
+        /// Name of the step, or its position in the list.
+        pub step: String => step(),
+    }
+}
+
+crate::cli::projection::cli_params! {
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+    pub struct StepsSkipParams => StepsSkipProjection {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub pane_id: Option<String> => pane(),
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub cwd: Option<String> => cwd(),
+        /// Name of the step, or its position in the list.
+        pub step: String => step(),
+        /// Why the task does not need the step.
+        pub reason: String => Field::new(String::new()).input(text("reason", "TEXT").required()),
+    }
+}
+
+crate::cli::projection::cli_params! {
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+    pub struct StepsAddParams => StepsAddProjection {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub pane_id: Option<String> => pane(),
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub cwd: Option<String> => cwd(),
+        pub name: String => Field::new(String::new()).input(
+            Input::positional("name", 0, |slot, value| {
+                *slot = value.to_owned();
+                Ok(())
+            })
+            .value_name("NAME")
+        ),
+        /// What to do in the step.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub details: Option<String> => Field::new(None).input(optional_text("details", "TEXT")),
+        /// The step it comes after. The current one when omitted.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub after: Option<String> => Field::new(None).input(optional_text("after", "STEP")),
+    }
+}
+
+/// The task an agent is on and its steps. Without a task, the steps a new one would get.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+pub struct StepsInfo {
+    pub pane_id: String,
+    /// The STEPS.md the steps come from; absent when the project has none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub file: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub task: Option<StepsTask>,
+    pub steps: Vec<StepInfo>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+pub struct StepsTask {
+    pub id: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    pub started_unix_ms: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub finished_unix_ms: Option<u64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+pub struct StepInfo {
+    pub name: String,
+    pub status: StepInfoStatus,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub details: String,
+    /// Only this task has the step; STEPS.md does not.
+    #[serde(default, skip_serializing_if = "super::is_false")]
+    pub added: bool,
+    /// Why the step was skipped.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+    /// Time spent in the step so far.
+    #[serde(default)]
+    pub spent_ms: u64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum StepInfoStatus {
+    Pending,
+    Current,
+    Done,
+    Skipped,
+}
+
+/// The step an agent is in, for lists of agents.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+pub struct AgentStep {
+    pub name: String,
+    pub position: u32,
+    pub total: u32,
+}

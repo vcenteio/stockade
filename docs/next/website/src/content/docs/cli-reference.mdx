@@ -141,6 +141,19 @@ herdr notification show <title> [--body TEXT] [--position top-left|top-right|bot
 
 `notification show` uses the configured `[ui.toast]` delivery. `--position` only affects in-app Herdr toasts. `--sound` defaults to `none`; `done` and `request` play the existing finished and needs-attention sounds only when the notification is shown.
 
+## Steps
+
+```bash
+herdr steps list [--pane ID]
+herdr steps start [--title TEXT] [--pane ID]
+herdr steps set <step> [--pane ID]
+herdr steps skip <step> --reason TEXT [--pane ID]
+herdr steps add <name> [--details TEXT] [--after STEP] [--pane ID]
+herdr steps done [--pane ID]
+```
+
+Agents use these commands to report their place in the project's `STEPS.md`, where every `## ` heading is a step. Commands default to the pane they run in. `start` copies the steps into a new task and `set` moves to one, by name or position. Moving forward marks the step left behind as done and the pending ones in between as skipped. `skip` and `add` change this task only, never the file.
+
 ## Sessions
 
 ```bash

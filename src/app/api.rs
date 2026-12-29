@@ -9,6 +9,7 @@ mod panes;
 pub(crate) mod plugins;
 pub(super) mod responses;
 mod session;
+mod steps;
 mod tabs;
 mod workspaces;
 mod worktrees;
@@ -1220,6 +1221,12 @@ impl App {
             Method::PaneReportBackgroundJobs(params) => {
                 return self.handle_pane_report_background_jobs(request.id, params);
             }
+            Method::StepsList(params) => return self.handle_steps_list(request.id, params),
+            Method::StepsStart(params) => return self.handle_steps_start(request.id, params),
+            Method::StepsSet(params) => return self.handle_steps_set(request.id, params),
+            Method::StepsSkip(params) => return self.handle_steps_skip(request.id, params),
+            Method::StepsAdd(params) => return self.handle_steps_add(request.id, params),
+            Method::StepsFinish(params) => return self.handle_steps_finish(request.id, params),
             Method::PaneClearAgentAuthority(params) => {
                 return self.handle_pane_clear_agent_authority(request.id, params);
             }

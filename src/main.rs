@@ -12,6 +12,7 @@ const NESTED_HERDR_MESSAGES: [&str; 6] = [
 ];
 
 mod agent_resume;
+mod agent_steps;
 mod agent_view_eval;
 mod api;
 mod app;
@@ -641,6 +642,7 @@ fn main() -> io::Result<()> {
         println!("       stockade notification <subcommand> ...");
         println!("       stockade agent <subcommand> ...");
         println!("       stockade pane <subcommand> ...");
+        println!("       stockade steps <subcommand> ...");
         println!("       stockade session <subcommand> ...");
         println!("       stockade integration <subcommand> ...");
         println!();
@@ -704,6 +706,10 @@ fn main() -> io::Result<()> {
             (
                 "stockade pane <subcommand>",
                 "Pane control helpers over the socket API",
+            ),
+            (
+                "stockade steps <subcommand>",
+                "Follow the steps of the project's STEPS.md",
             ),
             (
                 "stockade session <subcommand>",

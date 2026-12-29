@@ -3995,6 +3995,139 @@
           ],
           "type": "string"
         },
+        "StepsAddParams": {
+          "properties": {
+            "after": {
+              "description": "The step it comes after. The current one when omitted.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "cwd": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "details": {
+              "description": "What to do in the step.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "name": {
+              "type": "string"
+            },
+            "pane_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "type": "object"
+        },
+        "StepsSetParams": {
+          "properties": {
+            "cwd": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "pane_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "step": {
+              "description": "Name of the step, or its position in the list.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "step"
+          ],
+          "type": "object"
+        },
+        "StepsSkipParams": {
+          "properties": {
+            "cwd": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "pane_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "reason": {
+              "description": "Why the task does not need the step.",
+              "type": "string"
+            },
+            "step": {
+              "description": "Name of the step, or its position in the list.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "step",
+            "reason"
+          ],
+          "type": "object"
+        },
+        "StepsStartParams": {
+          "properties": {
+            "cwd": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "pane_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "title": {
+              "description": "What the task is about.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "type": "object"
+        },
+        "StepsTarget": {
+          "properties": {
+            "cwd": {
+              "description": "Where to look for the project's STEPS.md. The pane's directory when omitted.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "pane_id": {
+              "description": "The focused pane when omitted.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "type": "object"
+        },
         "Subscription": {
           "oneOf": [
             {
@@ -6091,6 +6224,102 @@
         {
           "properties": {
             "method": {
+              "const": "steps.list",
+              "type": "string"
+            },
+            "params": {
+              "$ref": "#/schemas/request/$defs/StepsTarget"
+            }
+          },
+          "required": [
+            "method",
+            "params"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "method": {
+              "const": "steps.start",
+              "type": "string"
+            },
+            "params": {
+              "$ref": "#/schemas/request/$defs/StepsStartParams"
+            }
+          },
+          "required": [
+            "method",
+            "params"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "method": {
+              "const": "steps.set",
+              "type": "string"
+            },
+            "params": {
+              "$ref": "#/schemas/request/$defs/StepsSetParams"
+            }
+          },
+          "required": [
+            "method",
+            "params"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "method": {
+              "const": "steps.skip",
+              "type": "string"
+            },
+            "params": {
+              "$ref": "#/schemas/request/$defs/StepsSkipParams"
+            }
+          },
+          "required": [
+            "method",
+            "params"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "method": {
+              "const": "steps.add",
+              "type": "string"
+            },
+            "params": {
+              "$ref": "#/schemas/request/$defs/StepsAddParams"
+            }
+          },
+          "required": [
+            "method",
+            "params"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "method": {
+              "const": "steps.finish",
+              "type": "string"
+            },
+            "params": {
+              "$ref": "#/schemas/request/$defs/StepsTarget"
+            }
+          },
+          "required": [
+            "method",
+            "params"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "method": {
               "const": "pane.clear_agent_authority",
               "type": "string"
             },
@@ -6781,6 +7010,17 @@
               },
               "type": "object"
             },
+            "step": {
+              "anyOf": [
+                {
+                  "$ref": "#/schemas/success_response/$defs/AgentStep"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The step of its task the agent is in, when its project has a STEPS.md."
+            },
             "tab_id": {
               "type": "string"
             },
@@ -6934,6 +7174,30 @@
             "unknown"
           ],
           "type": "string"
+        },
+        "AgentStep": {
+          "description": "The step an agent is in, for lists of agents.",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "position": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "total": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "name",
+            "position",
+            "total"
+          ],
+          "type": "object"
         },
         "ClientWindowTitleReason": {
           "enum": [
@@ -9672,6 +9936,22 @@
             },
             {
               "properties": {
+                "steps": {
+                  "$ref": "#/schemas/success_response/$defs/StepsInfo"
+                },
+                "type": {
+                  "const": "steps",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type",
+                "steps"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
                 "active": {
                   "type": "boolean"
                 },
@@ -10692,6 +10972,119 @@
             "down"
           ],
           "type": "string"
+        },
+        "StepInfo": {
+          "properties": {
+            "added": {
+              "description": "Only this task has the step; STEPS.md does not.",
+              "type": "boolean"
+            },
+            "details": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "reason": {
+              "description": "Why the step was skipped.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "spent_ms": {
+              "default": 0,
+              "description": "Time spent in the step so far.",
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "status": {
+              "$ref": "#/schemas/success_response/$defs/StepInfoStatus"
+            }
+          },
+          "required": [
+            "name",
+            "status"
+          ],
+          "type": "object"
+        },
+        "StepInfoStatus": {
+          "enum": [
+            "pending",
+            "current",
+            "done",
+            "skipped"
+          ],
+          "type": "string"
+        },
+        "StepsInfo": {
+          "description": "The task an agent is on and its steps. Without a task, the steps a new one would get.",
+          "properties": {
+            "file": {
+              "description": "The STEPS.md the steps come from; absent when the project has none.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "pane_id": {
+              "type": "string"
+            },
+            "steps": {
+              "items": {
+                "$ref": "#/schemas/success_response/$defs/StepInfo"
+              },
+              "type": "array"
+            },
+            "task": {
+              "anyOf": [
+                {
+                  "$ref": "#/schemas/success_response/$defs/StepsTask"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "pane_id",
+            "steps"
+          ],
+          "type": "object"
+        },
+        "StepsTask": {
+          "properties": {
+            "finished_unix_ms": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "id": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "started_unix_ms": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "title": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "started_unix_ms"
+          ],
+          "type": "object"
         },
         "TabInfo": {
           "properties": {
