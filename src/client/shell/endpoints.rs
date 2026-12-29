@@ -550,6 +550,16 @@ impl ClientShellState {
         snapshot
             .commands
             .retain(|command| command.action != crate::protocol::ClientShellCommandAction::Unknown);
+        // An old local server keeps announcing a version that is already installed here.
+        if endpoint_id.is_local()
+            && !crate::client::is_remote_client_process()
+            && snapshot
+                .update_available
+                .as_deref()
+                .is_some_and(crate::update::announced_update_is_installed)
+        {
+            snapshot.update_install_command = crate::update::restart_command();
+        }
         let Some(index) = self
             .endpoints
             .iter()

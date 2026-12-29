@@ -34,7 +34,7 @@ pub(super) fn render_mode_bar(
     mode: ClientShellMode,
     copy_mode: Option<&ClientCopyModeState>,
     endpoint_error: Option<&str>,
-    update_available: bool,
+    update_notice: Option<&str>,
     keybinds: &LiveKeybindConfig,
     palette: &Palette,
 ) -> Option<Rect> {
@@ -211,15 +211,16 @@ pub(super) fn render_mode_bar(
                 .min(remaining),
         );
     }
-    if update_available && mode == ClientShellMode::Navigate {
-        let width = 13.min(bar.width);
+    if let Some(notice) = update_notice.filter(|_| mode == ClientShellMode::Navigate) {
+        let text = format!(" {notice}");
+        let width = u16::try_from(text.len()).unwrap_or(u16::MAX).min(bar.width);
         let area = Rect::new(bar.right().saturating_sub(width), bar.y, width, 1);
         buffer.set_style(area, Style::default().bg(palette.panel_bg));
         put_right_text(
             buffer,
             area,
             area.y,
-            " update ready",
+            &text,
             Style::default()
                 .fg(palette.accent)
                 .bg(palette.panel_bg)

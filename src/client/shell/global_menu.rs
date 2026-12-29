@@ -39,7 +39,7 @@ pub(super) fn global_menu_items(
     if snapshot.update_available.is_some() || snapshot.latest_release_notes_available {
         items.push((
             if snapshot.update_available.is_some() {
-                "update ready"
+                crate::update::update_notice_label(&snapshot.update_install_command)
             } else {
                 "what's new"
             },

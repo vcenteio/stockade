@@ -28,6 +28,7 @@ const PREVIEW_UPDATE_MANIFEST_URL: &str =
     "https://github.com/vcenteio/stockade/releases/latest/download/preview.json";
 const HOMEBREW_FORMULA_API_URL: &str = "https://formulae.brew.sh/api/formula/herdr.json";
 mod restart;
+pub(crate) use restart::{announced_update_is_installed, restart_command, update_notice_label};
 
 const HERDR_UPDATE_COMMAND: &str = "stockade update";
 const HOMEBREW_UPDATE_COMMAND: &str = "brew update && brew upgrade herdr";
@@ -1963,7 +1964,10 @@ fn print_running_session_update_outcomes(
 // Installation manager detection
 // ---------------------------------------------------------------------------
 
-pub(crate) fn update_install_command() -> &'static str {
+pub(crate) fn update_install_command() -> String {
+    if restart::installed_binary_was_replaced() {
+        return restart_command();
+    }
     if is_homebrew_managed_install() {
         HOMEBREW_UPDATE_COMMAND
     } else if is_mise_managed_install() {
@@ -1973,9 +1977,13 @@ pub(crate) fn update_install_command() -> &'static str {
     } else {
         HERDR_UPDATE_COMMAND
     }
+    .to_string()
 }
 
 pub(crate) fn update_install_instruction(install_command: &str) -> String {
+    if let Some(instruction) = restart::restart_instruction(install_command) {
+        return instruction;
+    }
     match install_command {
         HERDR_UPDATE_COMMAND => {
             "detach, run `stockade update`, then run stockade again to reconnect".to_string()
@@ -2506,7 +2514,7 @@ pub fn auto_update(events: tokio::sync::mpsc::Sender<crate::events::AppEvent>) {
             }
             let _ = events.blocking_send(crate::events::AppEvent::UpdateReady {
                 version: version.to_string(),
-                install_command: update_install_command().to_string(),
+                install_command: update_install_command(),
             });
         }
         return;
@@ -2563,7 +2571,7 @@ pub fn auto_update(events: tokio::sync::mpsc::Sender<crate::events::AppEvent>) {
     // Notify the TUI — blocking_send is safe from a std::thread
     let _ = events.blocking_send(crate::events::AppEvent::UpdateReady {
         version: release.label().to_string(),
-        install_command: update_install_command().to_string(),
+        install_command: update_install_command(),
     });
 }
 

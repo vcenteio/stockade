@@ -488,7 +488,7 @@ impl App {
             .filter(|notes| notes.preview)
             .map(|notes| notes.version.clone());
         let latest_release_notes_available = latest_release_notes.is_some();
-        let update_install_command = crate::update::update_install_command().to_string();
+        let update_install_command = crate::update::update_install_command();
         let startup_product_announcement =
             crate::product_announcements::load_unseen_for_current_version();
 
