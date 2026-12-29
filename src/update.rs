@@ -27,6 +27,7 @@ const STABLE_UPDATE_MANIFEST_URL: &str =
 const PREVIEW_UPDATE_MANIFEST_URL: &str =
     "https://github.com/vcenteio/stockade/releases/latest/download/preview.json";
 const HOMEBREW_FORMULA_API_URL: &str = "https://formulae.brew.sh/api/formula/herdr.json";
+mod restart;
 
 const HERDR_UPDATE_COMMAND: &str = "stockade update";
 const HOMEBREW_UPDATE_COMMAND: &str = "brew update && brew upgrade herdr";
@@ -1599,6 +1600,17 @@ fn send_server_update_method_at(
     method: crate::api::schema::Method,
     error_prefix: &str,
 ) -> Result<(), String> {
+    server_update_request_at(socket_path, timeout, request_id, method, error_prefix).map(|_| ())
+}
+
+#[cfg(not(windows))]
+fn server_update_request_at(
+    socket_path: &Path,
+    timeout: Duration,
+    request_id: &str,
+    method: crate::api::schema::Method,
+    error_prefix: &str,
+) -> Result<serde_json::Value, String> {
     use crate::api::schema::Request;
 
     let request = Request {
@@ -1642,7 +1654,7 @@ fn send_server_update_method_at(
         return Err(format!("{error_prefix} failed: {error}"));
     }
 
-    Ok(())
+    Ok(response)
 }
 
 #[cfg(all(test, unix))]
@@ -2320,7 +2332,10 @@ pub fn self_update(options: SelfUpdateOptions) -> Result<Version, String> {
         let server_update_decisions = if options.live_handoff {
             server_update_decisions
         } else {
-            mark_plain_update_stop_decisions(server_update_decisions)
+            restart::offer_to_stop_kept_servers(
+                mark_plain_update_stop_decisions(server_update_decisions),
+                &release,
+            )
         };
         let server_update_outcomes = apply_running_session_update_decisions(
             &release,

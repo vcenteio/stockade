@@ -40,7 +40,7 @@ From `v0.9.5-stockade.5` on, detach and run:
 stockade update
 ```
 
-It installs the latest release after checking its checksum, and updates the installed agent skills. Servers that are already running keep the old version until they restart. On older releases, run the install script again.
+It installs the latest release after checking its checksum, and updates the installed agent skills. Servers that are already running keep the old version until they restart. In a terminal, the command shows how many agents each one has and offers to stop it; the default is no, because stopping a server closes its panes. On older releases, run the install script again.
 
 `stockade skill update` updates only the skills. It looks in the same directories as the install script, skips those without a stockade skill, and keeps a replaced file as `SKILL.md.bak`.
 
