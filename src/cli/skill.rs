@@ -14,6 +14,16 @@ const SKILLS: [(&str, &str); 2] = [
     ("stockade-steps", super::steps::SKILL),
 ];
 
+const INSTALLED: &str = "installed agent skill:";
+
+/// Agents rarely load the steps skill on their own, so their instructions have to name it.
+/// scripts/fork/install.sh prints the same advice.
+const STEPS_ADVICE: [&str; 3] = [
+    "to have agents follow a project's STEPS.md from the first task, add this line to their global",
+    "instructions (~/.claude/CLAUDE.md for Claude Code) or to the project's AGENTS.md or CLAUDE.md:",
+    "  When a project has a STEPS.md, follow its steps for every task and report them with the stockade-steps skill.",
+];
+
 pub(crate) fn command() -> Command {
     Command::new("skill")
         .about("Manage the installed agent skills")
@@ -28,20 +38,21 @@ pub(super) fn run_skill_command(args: &[String]) -> io::Result<i32> {
         return Ok(2);
     }
     let report = update_in(&skill_dirs());
-    for line in &report.lines {
+    for line in report.lines_with_advice() {
         println!("{line}");
     }
     if !report.found {
-        println!("no installed stockade skills found; the install script adds them");
+        // On stderr, because `stockade update` repeats what this prints about changes.
+        eprintln!("no installed stockade skills found; the install script adds them");
     } else if report.lines.is_empty() {
-        println!("agent skills are up to date");
+        eprintln!("agent skills are up to date");
     }
     Ok(i32::from(report.failed))
 }
 
 /// For `stockade update`, which has nothing to say when no skill is installed or changes.
 pub(crate) fn update_installed_skills() {
-    for line in update_in(&skill_dirs()).lines {
+    for line in update_in(&skill_dirs()).lines_with_advice() {
         eprintln!("{line}");
     }
 }
@@ -50,7 +61,21 @@ pub(crate) fn update_installed_skills() {
 struct Report {
     found: bool,
     failed: bool,
+    steps_skill_is_new: bool,
     lines: Vec<String>,
+}
+
+impl Report {
+    fn lines_with_advice(&self) -> impl Iterator<Item = &str> {
+        let global = std::env::var_os("HOME")
+            .and_then(|home| fs::read_to_string(Path::new(&home).join(".claude/CLAUDE.md")).ok())
+            .unwrap_or_default();
+        let show = self.steps_skill_is_new && !global.contains("stockade-steps");
+        self.lines
+            .iter()
+            .map(String::as_str)
+            .chain(STEPS_ADVICE.into_iter().filter(move |_| show))
+    }
 }
 
 fn skill_dirs() -> Vec<PathBuf> {
@@ -89,7 +114,10 @@ fn update_in(dirs: &[PathBuf]) -> Report {
             let path = dir.join(name).join("SKILL.md");
             match write_skill(&path, content) {
                 Ok(None) => {}
-                Ok(Some(change)) => report.lines.push(format!("{change} {}", path.display())),
+                Ok(Some(change)) => {
+                    report.steps_skill_is_new |= name == "stockade-steps" && change == INSTALLED;
+                    report.lines.push(format!("{change} {}", path.display()));
+                }
                 Err(error) => {
                     report.failed = true;
                     report.lines.push(format!(
@@ -129,7 +157,7 @@ fn write_skill(path: &Path, content: &str) -> io::Result<Option<&'static str>> {
     Ok(Some(if previous.is_some() {
         "updated agent skill (old one kept as SKILL.md.bak):"
     } else {
-        "installed agent skill:"
+        INSTALLED
     }))
 }
 
@@ -156,7 +184,7 @@ mod tests {
 
         let report = update_in(&[skills.clone(), link]);
 
-        assert!(report.found && !report.failed);
+        assert!(report.found && !report.failed && report.steps_skill_is_new);
         assert_eq!(report.lines.len(), 2, "{:?}", report.lines);
         for (name, content) in SKILLS {
             assert_eq!(
@@ -168,7 +196,8 @@ mod tests {
             fs::read_to_string(skills.join("stockade/SKILL.md.bak")).unwrap(),
             "old text"
         );
-        assert!(update_in(std::slice::from_ref(&skills)).lines.is_empty());
+        let again = update_in(std::slice::from_ref(&skills));
+        assert!(again.lines.is_empty() && !again.steps_skill_is_new);
         fs::remove_dir_all(root).unwrap();
     }
 
@@ -202,5 +231,12 @@ mod tests {
             crate::SKILL
         );
         fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn the_install_script_and_the_readme_give_the_same_line() {
+        let line = STEPS_ADVICE[2].trim();
+        assert!(include_str!("../../scripts/fork/install.sh").contains(line));
+        assert!(include_str!("../../README.md").contains(line));
     }
 }

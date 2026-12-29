@@ -137,6 +137,17 @@ for name in $SKILLS; do
   IFS="$old_ifs"
 done
 
+# Agents rarely load the steps skill on their own. src/cli/skill.rs prints the same advice.
+if [ -n "$STOCKADE_SKILL_DIRS" ] && has_skill stockade-steps &&
+  ! grep -qs stockade-steps "$HOME/.claude/CLAUDE.md"; then
+  cat <<'ADVICE'
+
+To have agents follow a project's STEPS.md from the first task, add this line to their global
+instructions (~/.claude/CLAUDE.md for Claude Code) or to the project's AGENTS.md or CLAUDE.md:
+  When a project has a STEPS.md, follow its steps for every task and report them with the stockade-steps skill.
+ADVICE
+fi
+
 case ":$PATH:" in
   *":$INSTALL_DIR:"*) ;;
   *) printf '\nNote: %s is not on your PATH. Add it, for example:\n  export PATH="%s:$PATH"\n' "$INSTALL_DIR" "$INSTALL_DIR" ;;

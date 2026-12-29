@@ -2472,10 +2472,10 @@ fn update_skills_with_updated_binary(updated_exe: &Path) {
         .stdin(std::process::Stdio::null())
         .output();
     match output {
-        // Without installed skills there is nothing to report.
+        // Only changes go to stdout; without installed skills there are none.
         Ok(output) => {
             let text = String::from_utf8_lossy(&output.stdout);
-            for line in text.lines().filter(|line| line.contains("agent skill")) {
+            for line in text.lines() {
                 eprintln!("{line}");
             }
         }

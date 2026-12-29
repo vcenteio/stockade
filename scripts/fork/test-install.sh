@@ -52,13 +52,17 @@ out="$(run_installer "$work/ok" 2>&1)" || fail "valid release should install: $o
 echo "$out" | grep -q "stockade 0.0.0-test" || fail "installed binary did not run: $out"
 grep -q "test skill" "$work/home/.claude/skills/stockade/SKILL.md" || fail "skill not installed in ~/.claude/skills: $out"
 grep -q "steps skill" "$work/home/.claude/skills/stockade-steps/SKILL.md" || fail "steps skill not installed: $out"
+echo "$out" | grep -q "When a project has a STEPS.md" || fail "no advice about STEPS.md: $out"
 [ ! -e "$work/home/.agents" ] || fail "created ~/.agents although it did not exist"
 pass=$((pass + 1))
 
 # 1b. ~/.agents/skills gets the skill too when ~/.agents exists.
+# The advice about STEPS.md stops once the global instructions name the skill.
 mkdir -p "$work/home/.agents"
+echo "report them with the stockade-steps skill" > "$work/home/.claude/CLAUDE.md"
 out="$(run_installer "$work/ok" 2>&1)" || fail "reinstall should succeed: $out"
 grep -q "test skill" "$work/home/.agents/skills/stockade/SKILL.md" || fail "skill not installed in ~/.agents/skills: $out"
+echo "$out" | grep -q "When a project has a STEPS.md" && fail "repeated the advice about STEPS.md: $out"
 pass=$((pass + 1))
 
 # 1c. STOCKADE_SKILL_DIRS picks the directories; empty skips the skill.
@@ -75,6 +79,7 @@ tar -C "$work/release/pkg" -czf "$work/release/$asset" stockade skills/stockade/
 (cd "$work/release" && sha256sum "$asset" > sha256sums.txt)
 out="$(STOCKADE_SKILL_DIRS="$work/s3" run_installer "$work/one-skill" 2>&1)" || fail "release with one skill: $out"
 [ -f "$work/s3/stockade/SKILL.md" ] && [ ! -e "$work/s3/stockade-steps" ] || fail "wrong skills from a one-skill release: $out"
+echo "$out" | grep -q "When a project has a STEPS.md" && fail "advice without the steps skill: $out"
 pass=$((pass + 1))
 
 # 1d. A release without the skill (such as v0.9.5-stockade.1) installs only the binary.
