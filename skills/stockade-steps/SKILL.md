@@ -10,12 +10,14 @@ A project can list the steps its work goes through in a `STEPS.md` file. You fol
 ## Check first
 
 ```sh
-test "${STOCKADE_ENV:-}" = 1 && stockade steps list
+stockade steps list
 ```
+
+Run it as it is: with variables or other commands around it, the user may have to approve every call.
 
 Stop here and work as usual when any of these is true:
 
-- `STOCKADE_ENV` is not `1`: you are not inside stockade.
+- It says that `--pane` is required: you are not inside stockade.
 - `steps` is empty: the project has no `STEPS.md` or `STEPS.local.md`. Do not create one or make up steps.
 - The request is a question or a quick look around, not a task.
 
