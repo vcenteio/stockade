@@ -21,9 +21,10 @@ asset="stockade-linux-${arch}.tar.gz"
 mkdir -p "$work/release/pkg" "$work/bin"
 printf '#!/bin/sh\necho "stockade 0.0.0-test"\n' > "$work/release/pkg/stockade"
 chmod +x "$work/release/pkg/stockade"
-mkdir -p "$work/release/pkg/skills/stockade"
+mkdir -p "$work/release/pkg/skills/stockade" "$work/release/pkg/skills/stockade-steps"
+printf -- '---\nname: stockade-steps\n---\nsteps skill\n' > "$work/release/pkg/skills/stockade-steps/SKILL.md"
 printf -- '---\nname: stockade\n---\ntest skill\n' > "$work/release/pkg/skills/stockade/SKILL.md"
-tar -C "$work/release/pkg" -czf "$work/release/$asset" stockade skills/stockade/SKILL.md
+tar -C "$work/release/pkg" -czf "$work/release/$asset" stockade skills/stockade/SKILL.md skills/stockade-steps/SKILL.md
 (cd "$work/release" && sha256sum "$asset" > sha256sums.txt)
 
 # Fake gh: `auth status` succeeds; `release download ... -D dir` copies the fake release.
@@ -50,6 +51,7 @@ out="$(run_installer "$work/ok" 2>&1)" || fail "valid release should install: $o
 [ -x "$work/ok/stockade" ] || fail "binary missing after a valid install"
 echo "$out" | grep -q "stockade 0.0.0-test" || fail "installed binary did not run: $out"
 grep -q "test skill" "$work/home/.claude/skills/stockade/SKILL.md" || fail "skill not installed in ~/.claude/skills: $out"
+grep -q "steps skill" "$work/home/.claude/skills/stockade-steps/SKILL.md" || fail "steps skill not installed: $out"
 [ ! -e "$work/home/.agents" ] || fail "created ~/.agents although it did not exist"
 pass=$((pass + 1))
 
@@ -66,6 +68,13 @@ rm -rf "$work/home/.claude"
 out="$(STOCKADE_SKILL_DIRS= run_installer "$work/noskill" 2>&1)" || fail "empty skill dirs: $out"
 [ -x "$work/noskill/stockade" ] || fail "binary missing when skipping the skill"
 [ ! -e "$work/home/.claude" ] || fail "empty STOCKADE_SKILL_DIRS still installed the skill"
+pass=$((pass + 1))
+
+# 1c2. A release with only the first skill (such as v0.9.5-stockade.6) installs that one.
+tar -C "$work/release/pkg" -czf "$work/release/$asset" stockade skills/stockade/SKILL.md
+(cd "$work/release" && sha256sum "$asset" > sha256sums.txt)
+out="$(STOCKADE_SKILL_DIRS="$work/s3" run_installer "$work/one-skill" 2>&1)" || fail "release with one skill: $out"
+[ -f "$work/s3/stockade/SKILL.md" ] && [ ! -e "$work/s3/stockade-steps" ] || fail "wrong skills from a one-skill release: $out"
 pass=$((pass + 1))
 
 # 1d. A release without the skill (such as v0.9.5-stockade.1) installs only the binary.

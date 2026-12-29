@@ -7,17 +7,17 @@
 # Downloads with the GitHub CLI when it is logged in, otherwise (or if that
 # fails) with curl from the public release URL.
 #
-# It also installs the stockade agent skill (skills/stockade/SKILL.md, shipped
-# in the release archive) as <dir>/stockade/SKILL.md, so coding agents running
-# inside stockade panes know how to drive it. Releases without the skill only
-# install the binary.
+# It also installs the agent skills shipped in the release archive as
+# <dir>/<name>/SKILL.md, so coding agents running inside stockade panes know how
+# to drive it (stockade) and how to follow a project's STEPS.md (stockade-steps).
+# Releases without skills only install the binary.
 #
 # Environment:
 #   STOCKADE_REPO         owner/name of the release repository (default vcenteio/stockade)
 #   STOCKADE_INSTALL_DIR  where the binary goes (default $HOME/.local/bin)
 #   STOCKADE_SKILL_DIRS   colon-separated skill directories (default
 #                         $HOME/.claude/skills, plus $HOME/.agents/skills when
-#                         $HOME/.agents exists); set it empty to skip the skill
+#                         $HOME/.agents exists); set it empty to skip the skills
 set -eu
 
 REPO="${STOCKADE_REPO:-vcenteio/stockade}"
@@ -99,26 +99,34 @@ mv -f "$INSTALL_DIR/.stockade.new.$$" "$INSTALL_DIR/stockade"
 printf 'Installed %s\n' "$INSTALL_DIR/stockade"
 "$INSTALL_DIR/stockade" --version || true
 
-# The agent skill. A failure here leaves the binary installed and only warns.
-SKILL="skills/stockade/SKILL.md"
+# The agent skills. A failure here leaves the binary installed and only warns.
+SKILLS="stockade stockade-steps"
 if [ -z "${STOCKADE_SKILL_DIRS+set}" ]; then
   STOCKADE_SKILL_DIRS="$HOME/.claude/skills"
   [ -d "$HOME/.agents" ] && STOCKADE_SKILL_DIRS="$STOCKADE_SKILL_DIRS:$HOME/.agents/skills"
 fi
-if [ -z "$STOCKADE_SKILL_DIRS" ]; then
-  :
-elif ! tar -tzf "$TMP/$ASSET" | grep -qx "$SKILL"; then
+has_skill() {
+  tar -tzf "$TMP/$ASSET" | grep -qx "skills/$1/SKILL.md"
+}
+if [ -n "$STOCKADE_SKILL_DIRS" ] && ! has_skill stockade; then
   printf 'Note: release %s has no agent skill; only the binary was installed.\n' "$VERSION"
-elif ! tar -xzf "$TMP/$ASSET" -C "$TMP" "$SKILL"; then
-  printf 'Warning: could not extract the agent skill from %s.\n' "$ASSET" >&2
-else
+fi
+for name in $SKILLS; do
+  skill="skills/$name/SKILL.md"
+  if [ -z "$STOCKADE_SKILL_DIRS" ] || ! has_skill "$name"; then
+    continue
+  fi
+  if ! tar -xzf "$TMP/$ASSET" -C "$TMP" "$skill"; then
+    printf 'Warning: could not extract the agent skill %s from %s.\n' "$name" "$ASSET" >&2
+    continue
+  fi
   old_ifs="$IFS"
   IFS=:
   for dir in $STOCKADE_SKILL_DIRS; do
     [ -n "$dir" ] || continue
-    target="$dir/stockade"
+    target="$dir/$name"
     if mkdir -p "$target" &&
-      cp "$TMP/$SKILL" "$target/.SKILL.md.new.$$" &&
+      cp "$TMP/$skill" "$target/.SKILL.md.new.$$" &&
       mv -f "$target/.SKILL.md.new.$$" "$target/SKILL.md"; then
       printf 'Installed agent skill %s\n' "$target/SKILL.md"
     else
@@ -127,7 +135,7 @@ else
     fi
   done
   IFS="$old_ifs"
-fi
+done
 
 case ":$PATH:" in
   *":$INSTALL_DIR:"*) ;;

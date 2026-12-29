@@ -1,0 +1,62 @@
+---
+name: stockade-steps
+description: Follow the steps a project defines in STEPS.md and report the current one to stockade, which shows it in its sidebar. Use when starting, continuing or finishing a coding task and STOCKADE_ENV=1 is set and the project has a STEPS.md. Also use when the user mentions STEPS.md, workflow steps, or asks which step you are in.
+---
+
+# stockade steps
+
+A project can list the steps its work goes through in a `STEPS.md` file. You follow them, and tell stockade which one you are in so the user can see it.
+
+## Check first
+
+```sh
+test "${STOCKADE_ENV:-}" = 1 && stockade steps list
+```
+
+Stop here and work as usual when any of these is true:
+
+- `STOCKADE_ENV` is not `1`: you are not inside stockade.
+- `steps` is empty: the project has no `STEPS.md`. Do not create one or make up steps.
+- The request is a question or a quick look around, not a task.
+
+If the command itself fails, carry on with the work and mention it once. Never block on it.
+
+## Follow the steps
+
+1. Start a task when the user gives you a new one. This copies the steps of `STEPS.md` and puts you in the first:
+
+   ```sh
+   stockade steps start --title "Fix login redirect"
+   ```
+
+   When `steps list` already shows a `task` and the user is continuing it, do not start another.
+
+2. Read the `details` of the step with status `current` and do what they say. They are the project's instructions for that step.
+
+3. Move on before you begin the next step, not after:
+
+   ```sh
+   stockade steps set "Tests"
+   ```
+
+   Use the exact name, or its position. Moving forward marks the step you leave as done. Going back is fine, for example from tests to code.
+
+4. When the last step is finished:
+
+   ```sh
+   stockade steps done
+   ```
+
+Every command prints the whole list again. The user can change it while you work, so go by the latest output.
+
+## When the task does not fit
+
+- A step does not apply: `stockade steps skip "Docs" --reason "No user-facing change"`. Do not jump over it silently.
+- The task needs another step: `stockade steps add "Migrate data" --after "Code" --details "Dry run first"`. It applies to this task only.
+- Never edit `STEPS.md` for the sake of one task. Change it only when the user asks.
+
+You cannot remove steps. Tell the user if one gets in the way.
+
+## Subagents
+
+Only the main agent reports steps. If you are a subagent, do not run these commands.

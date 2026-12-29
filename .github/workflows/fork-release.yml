@@ -120,10 +120,12 @@ jobs:
           set -euo pipefail
           mkdir -p dist
           cp "target/${{ matrix.target }}/release/stockade" dist/stockade
-          # The agent skill travels with the binary; scripts/fork/install.sh installs it.
-          mkdir -p dist/skills/stockade
-          cp skills/stockade/SKILL.md dist/skills/stockade/SKILL.md
-          tar -C dist -czf "${{ matrix.asset }}.tar.gz" stockade skills/stockade/SKILL.md
+          # The agent skills travel with the binary; scripts/fork/install.sh installs them.
+          for skill in stockade stockade-steps; do
+            mkdir -p "dist/skills/$skill"
+            cp "skills/$skill/SKILL.md" "dist/skills/$skill/SKILL.md"
+          done
+          tar -C dist -czf "${{ matrix.asset }}.tar.gz" stockade skills
           # `stockade update` downloads the bare binary.
           cp dist/stockade "${{ matrix.asset }}"
 

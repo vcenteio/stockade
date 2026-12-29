@@ -19,6 +19,9 @@ macro_rules! leaf {
     };
 }
 
+/// Bundled at build time so the printed skill always matches this binary's commands.
+const SKILL: &str = include_str!("../../skills/stockade-steps/SKILL.md");
+
 const LEAVES: &[Leaf] = &[
     leaf!(
         "list",
@@ -62,9 +65,15 @@ pub(crate) fn command() -> Command {
     Command::new("steps")
         .about("Follow the steps of the project's STEPS.md")
         .subcommands(LEAVES.iter().map(Leaf::command))
+        .subcommand(Command::new("skill").about("Print the agent skill for these commands"))
 }
 
 pub(super) fn run_steps_command(args: &[String]) -> std::io::Result<i32> {
+    if args == ["skill"] {
+        crate::platform::begin_cli_output();
+        print!("{SKILL}");
+        return Ok(0);
+    }
     let caller = super::target::caller_pane_id();
     let cwd = std::env::current_dir()
         .ok()

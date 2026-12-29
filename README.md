@@ -42,11 +42,29 @@ stockade update
 
 It installs the latest release after checking its checksum, and tells you what to do with servers that are already running: they keep the old version until they restart. On older releases, run the install script again.
 
-`stockade update` replaces only the binary. To refresh the agent skill as well, run the install script, or `stockade --skill > ~/.claude/skills/stockade/SKILL.md`.
+`stockade update` replaces only the binary. To refresh the agent skill as well, run the install script, or `stockade --skill > ~/.claude/skills/stockade/SKILL.md` and `stockade steps skill > ~/.claude/skills/stockade-steps/SKILL.md`.
 
 ### Agent skill
 
 Releases after `v0.9.5-stockade.1` also carry an agent skill, which the script installs as `stockade/SKILL.md` in each skill directory. It teaches coding agents running inside a stockade pane to use the `stockade` command and the `STOCKADE_*` variables. The upstream `herdr` skill does not work here: it checks `HERDR_ENV` and drives the `herdr` binary, which talks to a different server. For agents without a skills directory, `stockade --skill` prints the same file.
+
+### Project steps
+
+A project can say how work on it goes in a `STEPS.md` file at its root. Every `## ` heading is a step, and the text below it tells the agent what to do there:
+
+```markdown
+## Plan
+Write the plan and wait for approval.
+
+## Code
+
+## Tests
+Run `just test`.
+```
+
+The agent panel then shows the step each agent is in, such as `3/3 Tests`, instead of the agent's name. The `stockade-steps` skill, installed next to the other one, tells agents to follow the file and report with `stockade steps`. A task can skip steps or get its own without changing the file. Projects without a `STEPS.md` are not affected.
+
+Progress is kept in `~/.local/state/stockade/stockade.db` (SQLite), so it survives restarts.
 
 ### Next to herdr
 
@@ -56,7 +74,8 @@ stockade and the official herdr can be installed together. The binary, configura
 
 ```sh
 rm ~/.local/bin/stockade
-rm -rf ~/.claude/skills/stockade ~/.agents/skills/stockade
+rm -rf ~/.claude/skills/stockade ~/.agents/skills/stockade ~/.claude/skills/stockade-steps ~/.agents/skills/stockade-steps
+rm -f ~/.local/state/stockade/stockade.db
 ```
 
 Remove `~/.config/stockade` as well if you want to delete the configuration and logs.
