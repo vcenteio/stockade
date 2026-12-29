@@ -854,6 +854,12 @@
           "description": "Pin the focused agent to the top of the agent panel, or unpin it. Unset by default."
         },
         {
+          "key": "keys.show_agent_steps",
+          "type": "keybinding",
+          "default": "\"prefix+shift+s\"",
+          "description": "Show the steps of the focused agent's task, and add or remove steps for that task."
+        },
+        {
           "key": "keys.indexed.tabs",
           "type": "string",
           "default": "unset",

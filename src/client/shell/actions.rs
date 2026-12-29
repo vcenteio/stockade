@@ -25,6 +25,9 @@ impl ClientShellState {
             crate::input::KeybindMatch::Action(crate::input::KeybindAction::ToggleAgentPin) => {
                 self.toggle_focused_agent_pin(outcome)
             }
+            crate::input::KeybindMatch::Action(crate::input::KeybindAction::ShowAgentSteps) => {
+                self.open_focused_agent_steps(outcome)
+            }
             crate::input::KeybindMatch::Action(action) => {
                 if self.workspace_preview_action_blocked()
                     && matches!(
@@ -522,6 +525,11 @@ impl ClientShellState {
         if let PendingEndpointKind::PaneLinkResolve { target } = pending.kind {
             return self.complete_link_hover(target, result);
         }
+        // The panel shows its own errors.
+        if let PendingEndpointKind::Steps { pane_id, change } = &pending.kind {
+            let repaint = self.complete_steps_request(pane_id, *change, result);
+            return (repaint, Vec::new());
+        }
         if result.is_ok() {
             let timeout_key = ClientEndpointNoticeKey {
                 boot_id: boot_id.to_owned(),
@@ -574,7 +582,9 @@ impl ClientShellState {
         }
         match pending.kind {
             PendingEndpointKind::Generic => {}
-            PendingEndpointKind::PaneLinkResolve { .. } => unreachable!("handled above"),
+            PendingEndpointKind::PaneLinkResolve { .. } | PendingEndpointKind::Steps { .. } => {
+                unreachable!("handled above")
+            }
             PendingEndpointKind::ProductAnnouncementDismiss { version, id } => {
                 return match result {
                     Ok(_) => (false, Vec::new()),

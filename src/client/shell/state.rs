@@ -132,6 +132,8 @@ pub(super) struct ShellHitMap {
     pub(super) navigator_scroll_metrics: Option<crate::pane::ScrollMetrics>,
     pub(super) worktree_search: Rect,
     pub(super) worktree_rows: Vec<(Rect, usize)>,
+    pub(super) steps_rows: Vec<(Rect, usize)>,
+    pub(super) steps_max_scroll: usize,
     pub(super) help_popup: Rect,
     pub(super) help_scrollbar: Rect,
     pub(super) help_scroll_metrics: Option<crate::pane::ScrollMetrics>,
@@ -298,6 +300,7 @@ pub(super) enum ClientShellOverlayKind {
     ContextMenu,
     GlobalMenu,
     Settings,
+    Steps,
 }
 
 #[derive(Debug)]
@@ -534,6 +537,7 @@ pub(super) enum ClientContextMenuAction {
     ToggleRightClickPassthrough,
     ClosePane,
     ToggleAgentPin,
+    ShowAgentSteps,
 }
 
 #[derive(Debug)]
@@ -542,6 +546,8 @@ pub(super) enum ClientContextMenuTarget {
         endpoint_id: ClientEndpointId,
         pane_id: String,
         pinned: bool,
+        /// Requests only reach the active machine.
+        shows_steps: bool,
     },
     Workspace {
         workspace_id: String,
@@ -608,6 +614,7 @@ pub(super) enum ClientShellOverlay {
     ContextMenu(ClientContextMenuOverlay),
     GlobalMenu(ClientGlobalMenuOverlay),
     Settings(ClientSettingsOverlay),
+    Steps(super::steps_panel::ClientStepsOverlay),
 }
 
 impl ClientShellOverlay {
@@ -626,6 +633,7 @@ impl ClientShellOverlay {
             Self::ContextMenu(_) => ClientShellOverlayKind::ContextMenu,
             Self::GlobalMenu(_) => ClientShellOverlayKind::GlobalMenu,
             Self::Settings(_) => ClientShellOverlayKind::Settings,
+            Self::Steps(_) => ClientShellOverlayKind::Steps,
         }
     }
 }
@@ -650,6 +658,10 @@ pub(super) enum PendingEndpointKind {
     },
     PrepareWorktreeRemove {
         workspace_id: String,
+    },
+    Steps {
+        pane_id: String,
+        change: bool,
     },
     WorktreeCreate,
     WorktreeOpen,

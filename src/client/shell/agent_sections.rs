@@ -368,6 +368,7 @@ impl ClientShellState {
         let pinned = options.pin_order(&endpoint_id, &pane_id) < options.pins.len();
         self.overlay = Some(ClientShellOverlay::ContextMenu(ClientContextMenuOverlay {
             target: ClientContextMenuTarget::Agent {
+                shows_steps: endpoint_id == self.active_endpoint_id,
                 endpoint_id,
                 pane_id,
                 pinned,

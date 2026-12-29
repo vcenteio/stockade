@@ -1442,6 +1442,9 @@ impl ClientShellState {
             }
             return;
         }
+        if self.route_steps_mouse(mouse.kind, point, outcome) {
+            return;
+        }
         if matches!(
             self.overlay,
             Some(

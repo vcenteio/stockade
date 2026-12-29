@@ -568,6 +568,13 @@ impl ClientShellState {
                         ..
                     }
                 ))
+                | Some(ClientShellOverlay::Steps(
+                    super::steps_panel::ClientStepsOverlay {
+                        draft: Some(_),
+                        changing: false,
+                        ..
+                    }
+                ))
                 | Some(ClientShellOverlay::WorktreeOpen(
                     ClientWorktreeOpenOverlay {
                         search_focused: true,
