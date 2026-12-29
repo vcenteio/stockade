@@ -44,6 +44,7 @@ pub(super) fn command() -> Command {
         .subcommand(agent_command())
         .subcommand(pane_command())
         .subcommand(super::steps::command())
+        .subcommand(super::skill::command())
         .subcommand(terminal_command())
         .subcommand(session_command())
         .subcommand(integration_command())

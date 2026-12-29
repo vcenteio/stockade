@@ -31,6 +31,7 @@ pub(crate) mod projection;
 mod protocol_guard;
 mod server;
 mod server_not_running;
+mod skill;
 mod spec;
 mod status;
 mod steps;
@@ -133,6 +134,7 @@ pub fn maybe_run(args: &[String]) -> std::io::Result<CommandOutcome> {
         "terminal" => run_terminal_command(&args[2..])?,
         "pane" => pane::run_pane_command(&args[2..])?,
         "steps" => steps::run_steps_command(&args[2..])?,
+        "skill" => skill::run_skill_command(&args[2..])?,
         "plugin" => plugin::run_plugin_command(&args[2..])?,
         "integration" => integration::run_integration_command(&args[2..])?,
         "session" => run_session_command(&args[2..])?,
@@ -142,7 +144,9 @@ pub fn maybe_run(args: &[String]) -> std::io::Result<CommandOutcome> {
     Ok(CommandOutcome::Handled(exit_code))
 }
 
-/// API-backed command groups, which list their commands when run without one.
+pub(crate) use skill::update_installed_skills;
+
+/// Command groups that list their commands when run without one.
 fn api_group(name: &str) -> Option<clap::Command> {
     Some(match name {
         "workspace" => workspace_bindings::command(),
@@ -152,6 +156,7 @@ fn api_group(name: &str) -> Option<clap::Command> {
         "agent" => agent::command(),
         "pane" => pane::command(),
         "steps" => steps::command(),
+        "skill" => skill::command(),
         "plugin" => plugin::command(),
         _ => return None,
     })

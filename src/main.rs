@@ -644,6 +644,7 @@ fn main() -> io::Result<()> {
         println!("       stockade agent <subcommand> ...");
         println!("       stockade pane <subcommand> ...");
         println!("       stockade steps <subcommand> ...");
+        println!("       stockade skill update");
         println!("       stockade session <subcommand> ...");
         println!("       stockade integration <subcommand> ...");
         println!();
@@ -711,6 +712,10 @@ fn main() -> io::Result<()> {
             (
                 "stockade steps <subcommand>",
                 "Follow the steps of the project's STEPS.md",
+            ),
+            (
+                "stockade skill update",
+                "Update the installed agent skills to this version",
             ),
             (
                 "stockade session <subcommand>",
