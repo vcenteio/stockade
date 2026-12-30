@@ -1751,7 +1751,7 @@ impl AppState {
             }
             // A program that reports its own status keeps saying it works while it waits, so
             // when it stops the jobs are over. Otherwise idle is only the end of the turn.
-            let mut turn_continues = terminal.background_jobs.waiting();
+            let mut turn_continues = terminal.background_jobs.turn_continues();
             if turn_continues
                 && terminal.program_status_active()
                 && mutation

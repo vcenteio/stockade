@@ -27,8 +27,7 @@ impl BackgroundJobs {
     /// Apply a report and return whether anything changed.
     ///
     /// A job is awaited until the user sends another message, and keeps that when a later
-    /// report lists it again, so a server left running does not hold the agent in a
-    /// waiting state forever.
+    /// report lists it again, so a server left running does not hide every later completion.
     pub(crate) fn report(&mut self, seq: Option<u64>, report: BackgroundJobsReport) -> bool {
         if let Some(seq) = seq {
             if self.last_seq.is_some_and(|last| seq <= last) {
@@ -74,6 +73,12 @@ impl BackgroundJobs {
 
     /// The turn is over, but the agent resumes by itself when a job ends.
     pub(crate) fn waiting(&self) -> bool {
+        self.turn_over && !self.jobs.is_empty()
+    }
+
+    /// The agent waits to finish what it was asked, so the end of this turn is no completion.
+    /// Jobs from before the user's last message do not count: that message got its answer.
+    pub(crate) fn turn_continues(&self) -> bool {
         self.turn_over && self.jobs.iter().any(|job| job.awaited)
     }
 }
@@ -111,19 +116,25 @@ mod tests {
     fn a_job_is_awaited_until_the_user_moves_on() {
         let mut jobs = BackgroundJobs::default();
         assert!(ended(&mut jobs, None, &["server"]));
-        assert!(jobs.waiting());
+        assert!(jobs.waiting() && jobs.turn_continues());
 
         assert!(started(&mut jobs, true));
-        assert!(!jobs.waiting());
+        assert!(!jobs.waiting() && !jobs.turn_continues());
+        ended(&mut jobs, None, &["server"]);
+        assert!(jobs.waiting(), "the job still runs after the answer");
+        assert!(!jobs.turn_continues(), "but the answer was complete");
+
+        started(&mut jobs, true);
         ended(&mut jobs, None, &["server", "build"]);
         assert_eq!(awaited(&jobs), [("server", false), ("build", true)]);
-        assert!(jobs.waiting());
+        assert!(jobs.turn_continues());
 
         // The build ends and the agent resumes: only the server is left.
         started(&mut jobs, false);
         ended(&mut jobs, None, &["server"]);
+        assert!(jobs.waiting() && !jobs.turn_continues());
+        ended(&mut jobs, None, &[]);
         assert!(!jobs.waiting());
-        assert_eq!(jobs.jobs().len(), 1);
     }
 
     #[test]

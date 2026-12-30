@@ -6944,7 +6944,7 @@
         "AgentBackgroundJob": {
           "properties": {
             "awaited": {
-              "description": "The agent resumes when this job ends. False once the user has sent another message.",
+              "description": "The turn that started this job is not complete until it ends. False once the user has\nsent another message, although the agent still resumes when the job ends.",
               "type": "boolean"
             },
             "id": {
@@ -7117,7 +7117,7 @@
               "type": "object"
             },
             "waiting": {
-              "description": "The turn is over, but the agent resumes by itself when an awaited job ends.",
+              "description": "The turn is over, but the agent resumes by itself when one of its jobs ends.",
               "type": "boolean"
             },
             "workspace_id": {
