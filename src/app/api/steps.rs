@@ -89,6 +89,7 @@ impl App {
                             spent_ms: 0,
                         })
                         .collect(),
+                    entered: false,
                 })
             });
         respond(id, result)
@@ -193,11 +194,17 @@ impl App {
                 )
             })?;
             let now = crate::time::unix_ms();
+            let mut before = None;
             let task = self
                 .agent_steps
-                .change(&owner, |active| change(&pane, active, now))?
+                .change(&owner, |active| {
+                    before = active.as_ref().map(|task| (task.id, task.current));
+                    change(&pane, active, now)
+                })?
                 .ok_or_else(|| StepsError::new("no_task", "the agent is not on a task"))?;
-            Ok(task_info(pane.pane_id, &task, now))
+            let mut info = task_info(pane.pane_id, &task, now);
+            info.entered = task.current.is_some() && before != Some((task.id, task.current));
+            Ok(info)
         });
         respond(id, result)
     }
@@ -265,6 +272,7 @@ fn task_info(pane_id: String, task: &Task, now: u64) -> StepsInfo {
                 spent_ms: task.spent_ms(step, now),
             })
             .collect(),
+        entered: false,
     }
 }
 
@@ -332,13 +340,7 @@ mod tests {
 
         /// The steps as "status name", or the error code.
         fn call(&mut self, method: &str, params: Value) -> Result<Vec<String>, String> {
-            let mut request = json!({"id": "t", "method": method, "params": params});
-            request["params"]["pane_id"] = json!(self.pane_id);
-            request["params"]["cwd"] = json!(self.repo);
-            let response = self
-                .app
-                .handle_api_request(serde_json::from_value(request).unwrap());
-            let response: Value = serde_json::from_str(&response).unwrap();
+            let response = self.respond(method, params);
             if let Some(code) = response["error"]["code"].as_str() {
                 return Err(code.to_owned());
             }
@@ -350,6 +352,16 @@ mod tests {
                     format!("{} {}", text("status"), text("name"))
                 })
                 .collect())
+        }
+
+        fn respond(&mut self, method: &str, params: Value) -> Value {
+            let mut request = json!({"id": "t", "method": method, "params": params});
+            request["params"]["pane_id"] = json!(self.pane_id);
+            request["params"]["cwd"] = json!(self.repo);
+            let response = self
+                .app
+                .handle_api_request(serde_json::from_value(request).unwrap());
+            serde_json::from_str(&response).unwrap()
         }
 
         fn shown(&self) -> Option<String> {
@@ -399,6 +411,28 @@ mod tests {
             fixture.call("steps.list", json!({})).unwrap(),
             ["pending Other"]
         );
+    }
+
+    #[test]
+    fn a_response_says_when_the_agent_got_to_another_step() {
+        let mut fixture = Fixture::with_agent();
+        fixture.write("## Plan\n## Code\n## Tests\n## Docs\n");
+        for (method, params, entered) in [
+            ("steps.start", json!({}), true),
+            ("steps.list", json!({}), false),
+            ("steps.set", json!({"step": "Plan"}), false),
+            ("steps.set", json!({"step": "Code"}), true),
+            ("steps.skip", json!({"step": "Tests", "reason": "x"}), false),
+            ("steps.skip", json!({"step": "Code", "reason": "x"}), true),
+            ("steps.add", json!({"name": "Bench"}), false),
+            ("steps.skip", json!({"step": "Bench", "reason": "x"}), false),
+            ("steps.finish", json!({}), false),
+        ] {
+            let response = fixture.respond(method, params.clone());
+            let steps = &response["result"]["steps"];
+            assert!(steps.is_object(), "{response}");
+            assert_eq!(steps["entered"] == true, entered, "{method} {params}");
+        }
     }
 
     #[test]
