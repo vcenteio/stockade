@@ -126,20 +126,28 @@ impl Task {
         Ok(())
     }
 
-    /// Skip `step`. Skipping the current one moves on to the next that is still pending.
+    /// Skip `steps`, all or none. Skipping the current one moves on to the next still pending.
     pub(crate) fn skip(
         &mut self,
-        step: &str,
+        steps: &[&str],
         reason: Option<String>,
         now: u64,
     ) -> Result<(), StepsError> {
-        let target = self.find_kept(step)?;
-        let was_current = self.current_index() == Some(target);
-        if was_current {
-            self.leave_current(now);
+        let targets = steps
+            .iter()
+            .map(|step| self.find_kept(step))
+            .collect::<Result<Vec<_>, _>>()?;
+        if let Some(done) = targets
+            .iter()
+            .map(|target| &self.steps[*target])
+            .find(|step| step.status == StepStatus::Done)
+        {
+            return Err(StepsError::new(
+                "step_done",
+                format!("\"{}\" is already done", done.name),
+            ));
         }
-        self.steps[target].status = StepStatus::Skipped;
-        self.steps[target].note = reason
+        let note = reason
             .map(|reason| {
                 clean_details(&reason)
                     .chars()
@@ -147,8 +155,18 @@ impl Task {
                     .collect::<String>()
             })
             .filter(|reason| !reason.is_empty());
-        if was_current {
-            self.enter_next(target, now);
+        let current = self
+            .current_index()
+            .filter(|current| targets.contains(current));
+        if current.is_some() {
+            self.leave_current(now);
+        }
+        for target in targets {
+            self.steps[target].status = StepStatus::Skipped;
+            self.steps[target].note.clone_from(&note);
+        }
+        if let Some(current) = current {
+            self.enter_next(current, now);
         }
         Ok(())
     }
@@ -416,7 +434,7 @@ mod tests {
         assert!(error.message.contains("\"Code\", \"Tests\""), "{error:?}");
         assert_eq!(task, before, "a refused move changes nothing");
 
-        task.skip("Code", Some("none".into()), 0).unwrap();
+        task.skip(&["Code"], Some("none".into()), 0).unwrap();
         task.go_to("tests", 5_000).unwrap();
         assert_eq!(statuses(&task), [Done, Skipped, Pending, Pending]);
         assert_eq!(current(&task).unwrap(), "3/4 Tests");
@@ -440,17 +458,37 @@ mod tests {
     #[test]
     fn skipping_the_current_step_moves_to_the_next_pending_one() {
         let mut task = test_task(0);
-        task.skip("Code", Some("no code\u{7} here".into()), 0)
+        task.skip(&["Code"], Some("no code\u{7} here".into()), 0)
             .unwrap();
         assert_eq!(current(&task).unwrap(), "1/4 Plan");
         assert_eq!(task.steps[1].note.as_deref(), Some("no code here"));
-        task.skip("Plan", None, 0).unwrap();
+        task.skip(&["Plan"], None, 0).unwrap();
         assert_eq!(current(&task).unwrap(), "3/4 Tests");
-        task.skip("Tests", None, 0).unwrap();
-        task.skip("Docs", None, 0).unwrap();
+        task.skip(&["Tests"], None, 0).unwrap();
+        task.skip(&["Docs"], None, 0).unwrap();
         assert_eq!(current(&task), None);
         task.go_to("Docs", 0).unwrap();
         assert_eq!(statuses(&task), [Skipped, Skipped, Skipped, Pending]);
+    }
+
+    #[test]
+    fn several_steps_are_skipped_together_or_not_at_all() {
+        let mut task = test_task(0);
+        task.go_to("Code", 1).unwrap();
+        let before = task.clone();
+        for (steps, code) in [
+            (["Tests", "Plan"], "step_done"),
+            (["Tests", "Nowhere"], "step_not_found"),
+        ] {
+            let error = task.skip(&steps, Some("x".into()), 2).unwrap_err();
+            assert_eq!(error.code, code);
+            assert_eq!(task, before);
+        }
+        task.skip(&["Code", "3"], Some("text only".into()), 2)
+            .unwrap();
+        assert_eq!(statuses(&task), [Done, Skipped, Skipped, Pending]);
+        assert_eq!(task.steps[2].note.as_deref(), Some("text only"));
+        assert_eq!(current(&task).unwrap(), "4/4 Docs");
     }
 
     #[test]
@@ -479,7 +517,10 @@ mod tests {
         assert_eq!(current(&task).unwrap(), "2/3 Tests");
         assert_eq!(statuses(&task), [Done, Pending, Pending, Pending]);
         assert_eq!(task.go_to("Code", 0).unwrap_err().code, "step_removed");
-        assert_eq!(task.skip("Code", None, 0).unwrap_err().code, "step_removed");
+        assert_eq!(
+            task.skip(&["Code"], None, 0).unwrap_err().code,
+            "step_removed"
+        );
 
         // Removing the current step moves on, and a step comes back as it was.
         task.remove("Tests", 3_000).unwrap();
@@ -542,7 +583,7 @@ mod tests {
         assert_eq!(current(&task).unwrap(), "2/4 Code");
         assert_eq!(task.finished_unix_ms, None);
 
-        task.skip("Tests", Some("none".into()), 2).unwrap();
+        task.skip(&["Tests"], Some("none".into()), 2).unwrap();
         task.remove("Docs", 2).unwrap();
         task.finish(2).unwrap();
         assert_eq!(statuses(&task), [Done, Done, Skipped, Pending]);

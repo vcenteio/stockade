@@ -276,7 +276,7 @@ mod tests {
         let path = dir.join("state/stockade.db");
         let mut task = test_task(10);
         task.go_to("Code", 20).unwrap();
-        task.skip("Docs", Some("none".into()), 30).unwrap();
+        task.skip(&["Docs"], Some("none".into()), 30).unwrap();
         task.add("Ship", Some("Tag it."), None).unwrap();
         task.remove("Code", 40).unwrap();
         let saved = Store::open(&path)

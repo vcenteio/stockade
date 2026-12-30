@@ -4071,16 +4071,25 @@
               ]
             },
             "reason": {
-              "description": "Why the task does not need the step.",
+              "description": "Why the task does not need them.",
               "type": "string"
             },
             "step": {
               "description": "Name of the step, or its position in the list.",
-              "type": "string"
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "steps": {
+              "description": "Several steps to skip for the same reason: all of them, or none if one is refused.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
             }
           },
           "required": [
-            "step",
             "reason"
           ],
           "type": "object"
