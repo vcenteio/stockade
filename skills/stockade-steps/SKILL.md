@@ -35,7 +35,7 @@ If the command itself fails, carry on with the work and mention it once. Never b
 
    `start` is refused while another task is open, and the error says what is left in it. Finish that task first. Add `--replace` only when the user dropped it for the new one.
 
-2. Read the `details` of the step with status `current` and do what they say. They are the project's instructions for that step.
+2. `start` and `set` print the step you are now in, its instructions and the next step. Read them and do what they say: they are the project's instructions for that step. Do not hide this output.
 
 3. Move on before you begin the next step, not after:
 
@@ -53,7 +53,9 @@ If the command itself fails, carry on with the work and mention it once. Never b
 
    It is refused while another step is pending. The error names the steps to do or skip first.
 
-Every command prints the whole list again. The user can add and remove steps while you work, so go by the latest output. Leave steps with status `removed` alone: the user took them out of this task.
+`skip`, `add` and `done` print one line. When `skip` moves you to another step, it prints that step's instructions too. For the whole list, with the status and instructions of every step, run `stockade steps list`.
+
+The user can add and remove steps while you work. The next step in the output takes that into account, and `set` refuses to pass over one they added. Leave steps with status `removed` alone: the user took them out of this task.
 
 ## When the task does not fit
 

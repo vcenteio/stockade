@@ -136,6 +136,9 @@ pub struct StepsInfo {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub task: Option<StepsTask>,
     pub steps: Vec<StepInfo>,
+    /// This request put the agent in its current step, so it has yet to read the details.
+    #[serde(default, skip_serializing_if = "super::is_false")]
+    pub entered: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
