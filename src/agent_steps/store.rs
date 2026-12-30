@@ -275,7 +275,7 @@ mod tests {
         let dir = super::super::test_dir("store");
         let path = dir.join("state/stockade.db");
         let mut task = test_task(10);
-        task.go_to("Tests", 20).unwrap();
+        task.go_to("Code", 20).unwrap();
         task.skip("Docs", Some("none".into()), 30).unwrap();
         task.add("Ship", Some("Tag it."), None).unwrap();
         task.remove("Code", 40).unwrap();
@@ -326,7 +326,7 @@ mod tests {
         let before = store.active("me").unwrap();
         let result = store.change("me", |active| {
             let mut task = active.unwrap();
-            task.go_to("Tests", 2)?;
+            task.go_to("Code", 2)?;
             task.go_to("Nowhere", 3)?;
             Ok(vec![task])
         });

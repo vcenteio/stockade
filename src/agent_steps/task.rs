@@ -4,6 +4,8 @@ use super::file::{clean_details, clean_name, same_name, StepDefinition, MAX_STEP
 use super::StepsError;
 
 const MAX_NOTE_CHARS: usize = 300;
+const PENDING_ADVICE: &str = "enter each one with `stockade steps set`, or skip the ones the task \
+                              does not need with `stockade steps skip` and a reason";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum StepStatus {
@@ -93,27 +95,31 @@ impl Task {
         })
     }
 
-    /// Move to `step`. Going forward finishes the current step and skips the pending ones in
-    /// between; going back leaves the current one to be done again.
+    /// Move to `step`. Going forward finishes the current step and is refused while others in
+    /// between are pending; going back leaves the current one to be done again.
     pub(crate) fn go_to(&mut self, step: &str, now: u64) -> Result<(), StepsError> {
         let target = self.find_kept(step)?;
         let from = self.current_index();
         if from == Some(target) {
             return Ok(());
         }
-        self.leave_current(now);
-        if let Some(from) = from.filter(|from| *from < target) {
-            self.steps[from].status = StepStatus::Done;
-        }
         let passed = match from {
             Some(from) => from + 1..target.max(from + 1),
             None if self.started_unix_ms.is_none() => 0..target,
             None => 0..0,
         };
-        for step in &mut self.steps[passed] {
-            if step.status == StepStatus::Pending && !step.removed {
-                step.status = StepStatus::Skipped;
-            }
+        if let Some(pending) = pending_names(&self.steps[passed]) {
+            return Err(StepsError::new(
+                "steps_pending",
+                format!(
+                    "still pending before \"{}\": {pending}; {PENDING_ADVICE}",
+                    self.steps[target].name
+                ),
+            ));
+        }
+        self.leave_current(now);
+        if let Some(from) = from.filter(|from| *from < target) {
+            self.steps[from].status = StepStatus::Done;
         }
         self.started_unix_ms.get_or_insert(now);
         self.enter(target, now);
@@ -232,13 +238,25 @@ impl Task {
         Ok(())
     }
 
-    /// End the task. The current step counts as done; steps never reached stay pending.
-    pub(crate) fn finish(&mut self, now: u64) {
-        if let Some(index) = self.current_index() {
+    /// End the task. The current step counts as done; any other still pending refuses it.
+    pub(crate) fn finish(&mut self, now: u64) -> Result<(), StepsError> {
+        let current = self.current_index();
+        let others = (0..)
+            .zip(&self.steps)
+            .filter(|(index, _)| Some(*index) != current)
+            .map(|(_, step)| step);
+        if let Some(pending) = pending_names(others) {
+            return Err(StepsError::new(
+                "steps_pending",
+                format!("still pending: {pending}; {PENDING_ADVICE}"),
+            ));
+        }
+        if let Some(index) = current {
             self.leave_current(now);
             self.steps[index].status = StepStatus::Done;
         }
         self.finished_unix_ms = Some(now);
+        Ok(())
     }
 
     /// End the task because another one takes its place, without claiming the step was done.
@@ -331,6 +349,16 @@ impl Task {
     }
 }
 
+/// The names of the steps still to be done, or nothing when there are none.
+fn pending_names<'a>(steps: impl IntoIterator<Item = &'a TaskStep>) -> Option<String> {
+    let names: Vec<_> = steps
+        .into_iter()
+        .filter(|step| step.status == StepStatus::Pending && !step.removed)
+        .map(|step| format!("\"{}\"", step.name))
+        .collect();
+    (!names.is_empty()).then(|| names.join(", "))
+}
+
 fn clean_title(title: Option<String>) -> Option<String> {
     title
         .map(|title| clean_name(&title))
@@ -360,9 +388,16 @@ mod tests {
     }
 
     #[test]
-    fn moving_forward_finishes_a_step_and_marks_the_ones_passed_over() {
+    fn moving_forward_finishes_a_step_and_never_passes_over_pending_ones() {
         let mut task = test_task(0);
         assert_eq!(current(&task).unwrap(), "1/4 Plan");
+        let before = task.clone();
+        let error = task.go_to("Docs", 5_000).unwrap_err();
+        assert_eq!(error.code, "steps_pending");
+        assert!(error.message.contains("\"Code\", \"Tests\""), "{error:?}");
+        assert_eq!(task, before, "a refused move changes nothing");
+
+        task.skip("Code", Some("none".into()), 0).unwrap();
         task.go_to("tests", 5_000).unwrap();
         assert_eq!(statuses(&task), [Done, Skipped, Pending, Pending]);
         assert_eq!(current(&task).unwrap(), "3/4 Tests");
@@ -458,15 +493,16 @@ mod tests {
         task.remove("Plan", 1).unwrap();
         task.add("Bench", None, Some("Code")).unwrap();
         assert_eq!(current(&task), None);
-        let mut jumped = task.clone();
+        let mut direct = task.clone();
         task.begin(Some("Fix".into()), 9);
         assert_eq!(current(&task).unwrap(), "1/3 Code");
         assert_eq!(task.started_unix_ms, Some(9));
 
-        // Without an explicit start the steps before the first one were not done.
-        jumped.go_to("Tests", 9).unwrap();
-        assert_eq!(statuses(&jumped), [Pending, Skipped, Skipped, Pending]);
-        assert_eq!(jumped.started_unix_ms, Some(9));
+        // Entering a step without an explicit start does not pass over the ones before it.
+        assert_eq!(direct.go_to("Tests", 9).unwrap_err().code, "steps_pending");
+        assert_eq!(direct.started_unix_ms, None);
+        direct.go_to("Code", 9).unwrap();
+        assert_eq!(direct.started_unix_ms, Some(9));
     }
 
     #[test]
@@ -478,11 +514,19 @@ mod tests {
     }
 
     #[test]
-    fn finishing_does_not_claim_steps_that_were_never_reached() {
+    fn finishing_is_refused_while_other_steps_are_pending() {
         let mut task = test_task(0);
         task.go_to("Code", 1).unwrap();
-        task.finish(2);
-        assert_eq!(statuses(&task), [Done, Done, Pending, Pending]);
+        let error = task.finish(2).unwrap_err();
+        assert_eq!(error.code, "steps_pending");
+        assert!(error.message.contains("\"Tests\", \"Docs\""), "{error:?}");
+        assert_eq!(current(&task).unwrap(), "2/4 Code");
+        assert_eq!(task.finished_unix_ms, None);
+
+        task.skip("Tests", Some("none".into()), 2).unwrap();
+        task.remove("Docs", 2).unwrap();
+        task.finish(2).unwrap();
+        assert_eq!(statuses(&task), [Done, Done, Skipped, Pending]);
         assert_eq!(current(&task), None);
         assert_eq!(task.finished_unix_ms, Some(2));
     }
