@@ -43,7 +43,7 @@ const LEAVES: &[Leaf] = &[
     ),
     leaf!(
         "skip",
-        "Skip a step this task does not need",
+        "Skip steps this task does not need",
         StepsSkipProjection,
         StepsSkip
     ),
@@ -93,7 +93,13 @@ fn request(
         }
         Method::StepsStart(params) => (&mut params.pane_id, &mut params.cwd),
         Method::StepsSet(params) => (&mut params.pane_id, &mut params.cwd),
-        Method::StepsSkip(params) => (&mut params.pane_id, &mut params.cwd),
+        Method::StepsSkip(params) => {
+            // The form that servers from before `steps` existed understand.
+            if params.steps.len() == 1 {
+                params.step = params.steps.pop();
+            }
+            (&mut params.pane_id, &mut params.cwd)
+        }
         Method::StepsAdd(params) => (&mut params.pane_id, &mut params.cwd),
         _ => return Ok(request),
     };
@@ -145,6 +151,10 @@ mod tests {
             (
                 vec!["skip", "Docs", "--reason", "none"],
                 serde_json::json!(["steps.skip", {"pane_id": "w1:p1", "cwd": "/repo", "step": "Docs", "reason": "none"}]),
+            ),
+            (
+                vec!["skip", "Docs", "4", "--reason", "none"],
+                serde_json::json!(["steps.skip", {"pane_id": "w1:p1", "cwd": "/repo", "steps": ["Docs", "4"], "reason": "none"}]),
             ),
             (
                 vec!["add", "Bench", "--after", "Code", "--details", "Run it"],

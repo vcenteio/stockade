@@ -126,8 +126,17 @@ impl App {
 
     pub(super) fn handle_steps_skip(&mut self, id: String, params: StepsSkipParams) -> String {
         self.change_steps(id, params.pane_id, params.cwd, |pane, active, now| {
+            let steps: Vec<_> = params
+                .step
+                .iter()
+                .chain(&params.steps)
+                .map(String::as_str)
+                .collect();
+            if steps.is_empty() {
+                return Err(StepsError::new("invalid_step", "name the steps to skip"));
+            }
             let mut task = active.map_or_else(|| pane.new_task(), Ok)?;
-            task.skip(&params.step, Some(params.reason), now)?;
+            task.skip(&steps, Some(params.reason), now)?;
             Ok(vec![task])
         })
     }
@@ -372,6 +381,11 @@ mod tests {
                 json!({"step": "Bench", "reason": "no hot path"}),
             )
             .unwrap();
+
+        assert_eq!(
+            fixture.call("steps.skip", json!({"reason": "none named"})),
+            Err("invalid_step".into())
+        );
 
         // The task has its own copy: the file may change meanwhile.
         fixture.write("## Other\n");

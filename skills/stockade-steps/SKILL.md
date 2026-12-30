@@ -57,7 +57,7 @@ Every command prints the whole list again. The user can add and remove steps whi
 
 ## When the task does not fit
 
-- A step does not apply: `stockade steps skip "Docs" --reason "No user-facing change"`. If you did the work but did not report it, enter the step with `set` instead of skipping it.
+- A step does not apply: `stockade steps skip "Docs" --reason "No user-facing change"`. Several with the same reason go in one command: `stockade steps skip "Docs" "Release" --reason "Local change only"`. A step that is done cannot be skipped. If you did the work but did not report it, enter the step with `set` instead of skipping it.
 - The task needs another step: `stockade steps add "Migrate data" --after "Code" --details "Dry run first"`. It applies to this task only.
 - Never edit `STEPS.md` or `STEPS.local.md` for the sake of one task. Change it only when the user asks.
 

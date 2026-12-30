@@ -78,8 +78,20 @@ crate::cli::projection::cli_params! {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub cwd: Option<String> => cwd(),
         /// Name of the step, or its position in the list.
-        pub step: String => step(),
-        /// Why the task does not need the step.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub step: Option<String> => Field::new(None::<String>),
+        /// Several steps to skip for the same reason: all of them, or none if one is refused.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        pub steps: Vec<String> => Field::new(Vec::new()).input(
+            Input::positional("steps", 0, |slot: &mut Vec<String>, value| {
+                slot.push(value.to_owned());
+                Ok(())
+            })
+            .value_name("STEP")
+            // Otherwise the options after the names would be read as names.
+            .configure(|argument| argument.num_args(1..).allow_hyphen_values(false))
+        ),
+        /// Why the task does not need them.
         pub reason: String => Field::new(String::new()).input(text("reason", "TEXT").required()),
     }
 }
