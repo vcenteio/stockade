@@ -11096,6 +11096,10 @@
         "StepsInfo": {
           "description": "The task an agent is on and its steps. Without a task, the steps a new one would get.",
           "properties": {
+            "entered": {
+              "description": "This request put the agent in its current step, so it has yet to read the details.",
+              "type": "boolean"
+            },
             "file": {
               "description": "The STEPS.md the steps come from; absent when the project has none.",
               "type": [
