@@ -41,7 +41,7 @@ If the command itself fails, carry on with the work and mention it once. Never b
    stockade steps set "Tests"
    ```
 
-   Use the exact name, or its position. Moving forward marks the step you leave as done. Going back is fine, for example from tests to code.
+   Use the exact name, or its position. Moving forward marks the step you leave as done. It is refused while a step in between is pending: enter that step, or skip it with a reason. Going back is fine, for example from tests to code.
 
 4. When the last step is finished:
 
@@ -49,11 +49,13 @@ If the command itself fails, carry on with the work and mention it once. Never b
    stockade steps done
    ```
 
+   It is refused while another step is pending. The error names the steps to do or skip first.
+
 Every command prints the whole list again. The user can add and remove steps while you work, so go by the latest output. Leave steps with status `removed` alone: the user took them out of this task.
 
 ## When the task does not fit
 
-- A step does not apply: `stockade steps skip "Docs" --reason "No user-facing change"`. Do not jump over it silently.
+- A step does not apply: `stockade steps skip "Docs" --reason "No user-facing change"`. If you did the work but did not report it, enter the step with `set` instead of skipping it.
 - The task needs another step: `stockade steps add "Migrate data" --after "Code" --details "Dry run first"`. It applies to this task only.
 - Never edit `STEPS.md` or `STEPS.local.md` for the sake of one task. Change it only when the user asks.
 

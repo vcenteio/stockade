@@ -55,7 +55,7 @@ const LEAVES: &[Leaf] = &[
     ),
     leaf!(
         "done",
-        "Finish the task",
+        "Finish the task, once no other step is pending",
         StepsTargetProjection,
         StepsFinish
     ),

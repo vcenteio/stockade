@@ -158,7 +158,7 @@ impl App {
         self.change_steps(id, params.pane_id, params.cwd, |_, active, now| {
             let mut task =
                 active.ok_or_else(|| StepsError::new("no_task", "the agent is not on a task"))?;
-            task.finish(now);
+            task.finish(now)?;
             Ok(vec![task])
         })
     }
