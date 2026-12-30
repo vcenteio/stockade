@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::cli::pane::bindings::text;
-use crate::cli::projection::{optional_text, Field, Input};
+use crate::cli::projection::{boolean, optional_text, Field, Input};
 
 fn pane() -> Field<Option<String>> {
     Field::new(None).input(
@@ -50,6 +50,11 @@ crate::cli::projection::cli_params! {
         /// What the task is about.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub title: Option<String> => Field::new(None).input(optional_text("title", "TEXT")),
+        /// Give up the task that is still open. Without it, an open task refuses a new one.
+        #[serde(default, skip_serializing_if = "super::is_false")]
+        pub replace: bool => Field::new(false).input(
+            boolean("replace", true).help("Give up the task that is still open")
+        ),
     }
 }
 

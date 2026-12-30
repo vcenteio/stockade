@@ -135,6 +135,10 @@ mod tests {
                 serde_json::json!(["steps.list", {"pane_id": "w1:p1", "cwd": "/repo"}]),
             ),
             (
+                vec!["start", "--title", "Fix", "--replace"],
+                serde_json::json!(["steps.start", {"pane_id": "w1:p1", "cwd": "/repo", "title": "Fix", "replace": true}]),
+            ),
+            (
                 vec!["set", "Unit tests"],
                 serde_json::json!(["steps.set", {"pane_id": "w1:p1", "cwd": "/repo", "step": "Unit tests"}]),
             ),

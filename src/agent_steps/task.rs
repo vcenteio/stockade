@@ -259,6 +259,25 @@ impl Task {
         Ok(())
     }
 
+    /// Why another task cannot take the place of this one without the agent saying so.
+    pub(crate) fn still_open(&self) -> StepsError {
+        let title = self
+            .title
+            .as_ref()
+            .map(|title| format!(" \"{title}\""))
+            .unwrap_or_default();
+        let left = pending_names(&self.steps)
+            .map(|names| format!(", with these steps left: {names}"))
+            .unwrap_or_default();
+        StepsError::new(
+            "task_open",
+            format!(
+                "the task{title} is still open{left}; finish it and run `stockade steps done`, \
+                 or start with --replace to give it up"
+            ),
+        )
+    }
+
     /// End the task because another one takes its place, without claiming the step was done.
     pub(crate) fn abandon(&mut self, now: u64) {
         self.leave_current(now);

@@ -4099,6 +4099,10 @@
                 "null"
               ]
             },
+            "replace": {
+              "description": "Give up the task that is still open. Without it, an open task refuses a new one.",
+              "type": "boolean"
+            },
             "title": {
               "description": "What the task is about.",
               "type": [
