@@ -248,7 +248,7 @@ pub struct AgentInfo {
     /// Jobs still running when the agent's last turn ended, when its integration reports them.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub background_jobs: Vec<AgentBackgroundJob>,
-    /// The turn is over, but the agent resumes by itself when an awaited job ends.
+    /// The turn is over, but the agent resumes by itself when one of its jobs ends.
     #[serde(default, skip_serializing_if = "super::is_false")]
     pub waiting: bool,
     /// The step of its task the agent is in, when its project has a STEPS.md.
@@ -271,7 +271,8 @@ pub struct AgentBackgroundJob {
     pub kind: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub label: Option<String>,
-    /// The agent resumes when this job ends. False once the user has sent another message.
+    /// The turn that started this job is not complete until it ends. False once the user has
+    /// sent another message, although the agent still resumes when the job ends.
     pub awaited: bool,
 }
 

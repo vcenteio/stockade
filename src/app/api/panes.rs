@@ -4594,7 +4594,7 @@ mod tests {
         assert!(done.completion_seq.is_some());
         assert_eq!(done.agent_status, crate::api::schema::AgentStatus::Done);
         assert_eq!(done.background_jobs.len(), 1);
-        assert!(!done.waiting);
+        assert!(done.waiting, "the job still resumes the agent");
 
         // Reports naming another agent are ignored.
         report(
@@ -4641,6 +4641,31 @@ mod tests {
         assert!(!done.waiting);
         assert!(done.background_jobs.is_empty());
         assert!(done.completion_seq.is_some());
+
+        // It also stops after answering a message, but then the job is still running.
+        let report = |app: &mut App, turn: serde_json::Value| {
+            let request = serde_json::json!({
+                "pane_id": public_pane_id, "source": "herdr:claude", "agent": "claude",
+                "turn": turn,
+            });
+            app.handle_pane_report_background_jobs(
+                "jobs".into(),
+                serde_json::from_value(request).unwrap(),
+            );
+        };
+        let ended = serde_json::json!({"phase": "ended", "jobs": [{"id": "b"}]});
+        set_status(&mut app, AgentState::Working);
+        report(&mut app, ended.clone());
+        report(
+            &mut app,
+            serde_json::json!({"phase": "started", "by_user": true}),
+        );
+        assert!(!agent(&app).waiting);
+        report(&mut app, ended);
+        set_status(&mut app, AgentState::Idle);
+        let answered = agent(&app);
+        assert!(answered.waiting);
+        assert!(answered.completion_seq > done.completion_seq);
     }
 
     #[test]
