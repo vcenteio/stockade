@@ -33,6 +33,8 @@ If the command itself fails, carry on with the work and mention it once. Never b
 
    When `steps list` already shows a `task` with a `started_unix_ms` and the user is continuing it, do not start another. A `task` without one was prepared by the user: `start` begins it and keeps their changes.
 
+   `start` is refused while another task is open, and the error says what is left in it. Finish that task first. Add `--replace` only when the user dropped it for the new one.
+
 2. Read the `details` of the step with status `current` and do what they say. They are the project's instructions for that step.
 
 3. Move on before you begin the next step, not after:

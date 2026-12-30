@@ -95,10 +95,16 @@ impl App {
     }
 
     pub(super) fn handle_steps_start(&mut self, id: String, params: StepsStartParams) -> String {
-        let title = params.title;
-        self.change_steps(id, params.pane_id, params.cwd, |pane, active, now| {
+        let StepsStartParams {
+            pane_id,
+            cwd,
+            title,
+            replace,
+        } = params;
+        self.change_steps(id, pane_id, cwd, |pane, active, now| {
             let (old, mut task) = match active {
                 Some(task) if task.started_unix_ms.is_none() => (None, task),
+                Some(task) if !replace => return Err(task.still_open()),
                 old => (old, pane.new_task()?),
             };
             task.begin(title, now);
@@ -408,9 +414,16 @@ mod tests {
             .call("steps.restore", json!({"step": "Plan"}))
             .unwrap();
         assert_eq!(fixture.shown().unwrap(), "2/4 Code");
-        // The next task starts from the file again.
+        // Another task only takes its place on request, and starts from the file again.
         assert_eq!(
-            fixture.call("steps.start", json!({})).unwrap(),
+            fixture.call("steps.start", json!({"title": "Next"})),
+            Err("task_open".into())
+        );
+        assert_eq!(fixture.shown().unwrap(), "2/4 Code");
+        assert_eq!(
+            fixture
+                .call("steps.start", json!({"replace": true}))
+                .unwrap(),
             ["current Plan", "pending Code", "pending Docs"]
         );
     }
