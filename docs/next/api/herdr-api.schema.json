@@ -4032,6 +4032,27 @@
           ],
           "type": "object"
         },
+        "StepsHistoryParams": {
+          "properties": {
+            "limit": {
+              "description": "How many tasks to return, the most recent first: 5 when omitted, 50 at most.",
+              "format": "uint32",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "pane_id": {
+              "description": "The focused pane when omitted.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "type": "object"
+        },
         "StepsMarkParams": {
           "properties": {
             "cwd": {
@@ -6290,6 +6311,22 @@
             },
             "params": {
               "$ref": "#/schemas/request/$defs/StepsTarget"
+            }
+          },
+          "required": [
+            "method",
+            "params"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "method": {
+              "const": "steps.history",
+              "type": "string"
+            },
+            "params": {
+              "$ref": "#/schemas/request/$defs/StepsHistoryParams"
             }
           },
           "required": [
@@ -10061,6 +10098,22 @@
             },
             {
               "properties": {
+                "history": {
+                  "$ref": "#/schemas/success_response/$defs/StepsHistory"
+                },
+                "type": {
+                  "const": "steps_history",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type",
+                "history"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
                 "active": {
                   "type": "boolean"
                 },
@@ -11141,6 +11194,49 @@
             }
           ]
         },
+        "StepsHistory": {
+          "description": "The tasks an agent finished or gave up in its conversation, the most recent first.",
+          "properties": {
+            "pane_id": {
+              "type": "string"
+            },
+            "tasks": {
+              "items": {
+                "$ref": "#/schemas/success_response/$defs/StepsHistoryEntry"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "pane_id",
+            "tasks"
+          ],
+          "type": "object"
+        },
+        "StepsHistoryEntry": {
+          "properties": {
+            "file": {
+              "description": "The STEPS.md the steps came from.",
+              "type": "string"
+            },
+            "steps": {
+              "description": "Without their details.",
+              "items": {
+                "$ref": "#/schemas/success_response/$defs/StepInfo"
+              },
+              "type": "array"
+            },
+            "task": {
+              "$ref": "#/schemas/success_response/$defs/StepsTask"
+            }
+          },
+          "required": [
+            "task",
+            "file",
+            "steps"
+          ],
+          "type": "object"
+        },
         "StepsInfo": {
           "description": "The task an agent is on and its steps. Without a task, the steps a new one would get.",
           "properties": {
@@ -11183,6 +11279,10 @@
         },
         "StepsTask": {
           "properties": {
+            "abandoned": {
+              "description": "Another task took its place before it was done.",
+              "type": "boolean"
+            },
             "finished_unix_ms": {
               "format": "uint64",
               "minimum": 0,

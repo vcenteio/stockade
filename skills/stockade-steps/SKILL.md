@@ -53,7 +53,7 @@ If the command itself fails, carry on with the work and mention it once. Never b
 
    It is refused while another step is pending. The error names the steps to do or skip first.
 
-`skip`, `mark`, `add` and `done` print one line. When `skip` moves you to another step, it prints that step's instructions too. For the whole list, with the status and instructions of every step, run `stockade steps list`.
+`skip`, `mark`, `add` and `done` print one line. When `skip` moves you to another step, it prints that step's instructions too. For the whole list, with the status and instructions of every step, run `stockade steps list`. For the tasks you already finished or gave up in this conversation, run `stockade steps history`.
 
 The user can add and remove steps while you work. The next step in the output takes that into account, and `set` refuses to pass over one they added. Leave steps with status `removed` alone: the user took them out of this task.
 

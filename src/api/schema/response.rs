@@ -17,7 +17,7 @@ use super::plugins::{
 };
 use super::server::ServerCapabilities;
 use super::session::SessionSnapshot;
-use super::steps::StepsInfo;
+use super::steps::{StepsHistory, StepsInfo};
 use super::tabs::TabInfo;
 use super::workspaces::WorkspaceInfo;
 use super::worktrees::{WorktreeInfo, WorktreeSourceInfo};
@@ -110,6 +110,9 @@ pub enum ResponseResult {
     },
     Steps {
         steps: StepsInfo,
+    },
+    StepsHistory {
+        history: StepsHistory,
     },
     AgentView {
         active: bool,

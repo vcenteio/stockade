@@ -1222,6 +1222,7 @@ impl App {
                 return self.handle_pane_report_background_jobs(request.id, params);
             }
             Method::StepsList(params) => return self.handle_steps_list(request.id, params),
+            Method::StepsHistory(params) => return self.handle_steps_history(request.id, params),
             Method::StepsStart(params) => return self.handle_steps_start(request.id, params),
             Method::StepsSet(params) => return self.handle_steps_set(request.id, params),
             Method::StepsSkip(params) => return self.handle_steps_skip(request.id, params),
