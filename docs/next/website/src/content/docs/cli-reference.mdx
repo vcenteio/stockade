@@ -148,12 +148,13 @@ herdr steps list [--pane ID]
 herdr steps start [--title TEXT] [--replace] [--pane ID] [--json]
 herdr steps set <step> [--pane ID] [--json]
 herdr steps skip <step>... --reason TEXT [--pane ID] [--json]
+herdr steps mark <step>... --done [--pane ID] [--json]
 herdr steps add <name> [--details TEXT] [--after STEP] [--pane ID] [--json]
 herdr steps done [--pane ID] [--json]
 herdr steps skill
 ```
 
-Agents use these commands to report their place in the project's `STEPS.md`, where every `## ` heading is a step. Commands default to the pane they run in. `start` copies the steps into a new task; while another is open it needs `--replace`, which gives that one up. `set` moves to a step, by name or position. Moving forward marks the step left behind as done, and is refused while steps in between are pending. `done` ends the task and is refused while any other step is pending. `skip` takes one or more steps, none of them done. `start` and `set` print the step the agent is now in, its instructions and the next step; the other changes print one line, plus the instructions when `skip` moves to another step. `list` prints every step as JSON, and `--json` does the same for the other commands. `skip` and `add` change this task only, never the file. A `STEPS.local.md` next to it adds personal steps, each placed by a first line such as `After: Code` or `Before: Code`, or else at the end. The panel opened with `prefix+shift+s` shows the steps of the focused agent and also removes them from the task. `skill` prints the agent skill.
+Agents use these commands to report their place in the project's `STEPS.md`, where every `## ` heading is a step. Commands default to the pane they run in. `start` copies the steps into a new task; while another is open it needs `--replace`, which gives that one up. `set` moves to a step, by name or position. Moving forward marks the step left behind as done, and is refused while steps in between are pending. `done` ends the task and is refused while any other step is pending. `skip` takes one or more steps, none of them done. `mark --done` records steps that were done without being reported, without moving the agent; the current one is refused. `start` and `set` print the step the agent is now in, its instructions and the next step; the other changes print one line, plus the instructions when `skip` moves to another step. `list` prints every step as JSON, and `--json` does the same for the other commands. `skip` and `add` change this task only, never the file. A `STEPS.local.md` next to it adds personal steps, each placed by a first line such as `After: Code` or `Before: Code`, or else at the end. The panel opened with `prefix+shift+s` shows the steps of the focused agent and also removes them from the task. `skill` prints the agent skill.
 
 ## Sessions
 

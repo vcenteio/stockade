@@ -6,7 +6,8 @@ use crate::agent_steps::task::{StepStatus, Task};
 use crate::agent_steps::StepsError;
 use crate::api::schema::{
     AgentSessionInfo, ResponseResult, StepInfo, StepInfoStatus, StepsAddParams, StepsInfo,
-    StepsSetParams, StepsSkipParams, StepsStartParams, StepsStepTarget, StepsTarget, StepsTask,
+    StepsMarkParams, StepsSetParams, StepsSkipParams, StepsStartParams, StepsStepTarget,
+    StepsTarget, StepsTask,
 };
 use crate::app::App;
 
@@ -138,6 +139,21 @@ impl App {
             }
             let mut task = active.map_or_else(|| pane.new_task(), Ok)?;
             task.skip(&steps, Some(params.reason), now)?;
+            Ok(vec![task])
+        })
+    }
+
+    pub(super) fn handle_steps_mark(&mut self, id: String, params: StepsMarkParams) -> String {
+        self.change_steps(id, params.pane_id, params.cwd, |pane, active, _| {
+            let steps: Vec<_> = params.steps.iter().map(String::as_str).collect();
+            if steps.is_empty() || !params.done {
+                return Err(StepsError::new(
+                    "invalid_step",
+                    "name the steps that are done",
+                ));
+            }
+            let mut task = active.map_or_else(|| pane.new_task(), Ok)?;
+            task.mark_done(&steps)?;
             Ok(vec![task])
         })
     }
@@ -425,6 +441,11 @@ mod tests {
             ("steps.skip", json!({"step": "Tests", "reason": "x"}), false),
             ("steps.skip", json!({"step": "Code", "reason": "x"}), true),
             ("steps.add", json!({"name": "Bench"}), false),
+            (
+                "steps.mark",
+                json!({"steps": ["Tests"], "done": true}),
+                false,
+            ),
             ("steps.skip", json!({"step": "Bench", "reason": "x"}), false),
             ("steps.finish", json!({}), false),
         ] {

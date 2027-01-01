@@ -4032,6 +4032,38 @@
           ],
           "type": "object"
         },
+        "StepsMarkParams": {
+          "properties": {
+            "cwd": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "done": {
+              "description": "Must be true: the steps were done. It is the only mark there is.",
+              "type": "boolean"
+            },
+            "pane_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "steps": {
+              "description": "Names or positions of the steps: all of them are marked, or none if one is refused.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "steps",
+            "done"
+          ],
+          "type": "object"
+        },
         "StepsSetParams": {
           "properties": {
             "cwd": {
@@ -6306,6 +6338,22 @@
             },
             "params": {
               "$ref": "#/schemas/request/$defs/StepsSkipParams"
+            }
+          },
+          "required": [
+            "method",
+            "params"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "method": {
+              "const": "steps.mark",
+              "type": "string"
+            },
+            "params": {
+              "$ref": "#/schemas/request/$defs/StepsMarkParams"
             }
           },
           "required": [

@@ -199,6 +199,7 @@ mod tests {
             "steps.start",
             "steps.set",
             "steps.skip",
+            "steps.mark",
             "steps.add",
             "steps.remove",
             "steps.restore",

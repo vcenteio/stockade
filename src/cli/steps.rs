@@ -2,8 +2,8 @@ use clap::{Arg, ArgAction, Command};
 
 use super::projection::{self, Leaf, ParseError};
 use crate::api::schema::steps::{
-    StepsAddProjection, StepsSetProjection, StepsSkipProjection, StepsStartProjection,
-    StepsTargetProjection,
+    StepsAddProjection, StepsMarkProjection, StepsSetProjection, StepsSkipProjection,
+    StepsStartProjection, StepsTargetProjection,
 };
 use crate::api::schema::{Method, Request, StepInfo, StepInfoStatus, StepsInfo};
 
@@ -46,6 +46,12 @@ const LEAVES: &[Leaf] = &[
         "Skip steps this task does not need",
         StepsSkipProjection,
         StepsSkip
+    ),
+    leaf!(
+        "mark",
+        "Record steps that were done without being reported",
+        StepsMarkProjection,
+        StepsMark
     ),
     leaf!(
         "add",
@@ -128,6 +134,7 @@ fn summary(method: &Method, info: &StepsInfo) -> Option<String> {
     let (prefix, details) = match method {
         Method::StepsStart(_) | Method::StepsSet(_) => ("", true),
         Method::StepsSkip(_) => ("Skipped. ", info.entered),
+        Method::StepsMark(_) => ("Marked done. ", info.entered),
         Method::StepsAdd(_) => ("Added. ", info.entered),
         Method::StepsFinish(_) => {
             return Some(format!(
@@ -195,6 +202,7 @@ fn request(
             }
             (&mut params.pane_id, &mut params.cwd)
         }
+        Method::StepsMark(params) => (&mut params.pane_id, &mut params.cwd),
         Method::StepsAdd(params) => (&mut params.pane_id, &mut params.cwd),
         _ => return Ok(request),
     };
@@ -252,6 +260,10 @@ mod tests {
                 serde_json::json!(["steps.skip", {"pane_id": "w1:p1", "cwd": "/repo", "steps": ["Docs", "4"], "reason": "none"}]),
             ),
             (
+                vec!["mark", "Docs", "4", "--done"],
+                serde_json::json!(["steps.mark", {"pane_id": "w1:p1", "cwd": "/repo", "steps": ["Docs", "4"], "done": true}]),
+            ),
+            (
                 vec!["add", "Bench", "--after", "Code", "--details", "Run it"],
                 serde_json::json!(["steps.add", {"pane_id": "w1:p1", "cwd": "/repo", "name": "Bench", "after": "Code", "details": "Run it"}]),
             ),
@@ -301,6 +313,10 @@ mod tests {
         assert_eq!(
             text(&skip, false, &steps).unwrap(),
             "Skipped. Step 2/4: Code"
+        );
+        assert_eq!(
+            text(&["mark", "Tests", "--done"], false, &steps).unwrap(),
+            "Marked done. Step 2/4: Code"
         );
         assert_eq!(
             text(&["add", "Docs"], false, &steps).unwrap(),
@@ -360,5 +376,8 @@ mod tests {
         assert!(params(&["skip", "Docs"], Some("w1:p1"))
             .unwrap_err()
             .contains("--reason"));
+        assert!(params(&["mark", "Docs"], Some("w1:p1"))
+            .unwrap_err()
+            .contains("--done"));
     }
 }

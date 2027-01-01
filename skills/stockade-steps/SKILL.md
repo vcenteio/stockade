@@ -43,7 +43,7 @@ If the command itself fails, carry on with the work and mention it once. Never b
    stockade steps set "Tests"
    ```
 
-   Use the exact name, or its position. Moving forward marks the step you leave as done. It is refused while a step in between is pending: enter that step, or skip it with a reason. Going back is fine, for example from tests to code.
+   Use the exact name, or its position. Moving forward marks the step you leave as done. It is refused while a step in between is pending: enter that step, skip it with a reason, or mark it if you already did it. Going back is fine, for example from tests to code.
 
 4. When the last step is finished:
 
@@ -53,13 +53,14 @@ If the command itself fails, carry on with the work and mention it once. Never b
 
    It is refused while another step is pending. The error names the steps to do or skip first.
 
-`skip`, `add` and `done` print one line. When `skip` moves you to another step, it prints that step's instructions too. For the whole list, with the status and instructions of every step, run `stockade steps list`.
+`skip`, `mark`, `add` and `done` print one line. When `skip` moves you to another step, it prints that step's instructions too. For the whole list, with the status and instructions of every step, run `stockade steps list`.
 
 The user can add and remove steps while you work. The next step in the output takes that into account, and `set` refuses to pass over one they added. Leave steps with status `removed` alone: the user took them out of this task.
 
 ## When the task does not fit
 
-- A step does not apply: `stockade steps skip "Docs" --reason "No user-facing change"`. Several with the same reason go in one command: `stockade steps skip "Docs" "Release" --reason "Local change only"`. A step that is done cannot be skipped. If you did the work but did not report it, enter the step with `set` instead of skipping it.
+- A step does not apply: `stockade steps skip "Docs" --reason "No user-facing change"`. Several with the same reason go in one command: `stockade steps skip "Docs" "Release" --reason "Local change only"`. A step that is done cannot be skipped.
+- You did a step without reporting it: `stockade steps mark "Docs" --done`. It records the step without moving you, and takes several names. Never mark a step you did not do.
 - The task needs another step: `stockade steps add "Migrate data" --after "Code" --details "Dry run first"`. It applies to this task only.
 - Never edit `STEPS.md` or `STEPS.local.md` for the sake of one task. Change it only when the user asks.
 

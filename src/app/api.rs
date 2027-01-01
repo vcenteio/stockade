@@ -1225,6 +1225,7 @@ impl App {
             Method::StepsStart(params) => return self.handle_steps_start(request.id, params),
             Method::StepsSet(params) => return self.handle_steps_set(request.id, params),
             Method::StepsSkip(params) => return self.handle_steps_skip(request.id, params),
+            Method::StepsMark(params) => return self.handle_steps_mark(request.id, params),
             Method::StepsAdd(params) => return self.handle_steps_add(request.id, params),
             Method::StepsRemove(params) => return self.handle_steps_remove(request.id, params),
             Method::StepsRestore(params) => return self.handle_steps_restore(request.id, params),

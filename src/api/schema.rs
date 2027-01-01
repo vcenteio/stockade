@@ -131,6 +131,7 @@ operations::define_operations! {
     StepsStart(StepsStartParams) => "steps.start", true, false;
     StepsSet(StepsSetParams) => "steps.set", true, false;
     StepsSkip(StepsSkipParams) => "steps.skip", true, false;
+    StepsMark(StepsMarkParams) => "steps.mark", true, false;
     StepsAdd(StepsAddParams) => "steps.add", true, true;
     StepsRemove(StepsStepTarget) => "steps.remove", true, true;
     StepsRestore(StepsStepTarget) => "steps.restore", true, true;
