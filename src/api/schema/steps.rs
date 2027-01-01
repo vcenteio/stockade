@@ -98,6 +98,32 @@ crate::cli::projection::cli_params! {
 
 crate::cli::projection::cli_params! {
     #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+    pub struct StepsMarkParams => StepsMarkProjection {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub pane_id: Option<String> => pane(),
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub cwd: Option<String> => cwd(),
+        /// Names or positions of the steps: all of them are marked, or none if one is refused.
+        pub steps: Vec<String> => Field::new(Vec::new()).input(
+            Input::positional("steps", 0, |slot: &mut Vec<String>, value| {
+                slot.push(value.to_owned());
+                Ok(())
+            })
+            .value_name("STEP")
+            // Otherwise the options after the names would be read as names.
+            .configure(|argument| argument.num_args(1..).allow_hyphen_values(false))
+        ),
+        /// Must be true: the steps were done. It is the only mark there is.
+        pub done: bool => Field::new(false).input(
+            boolean("done", true)
+                .help("Mark the steps as done")
+                .configure(|argument| argument.required(true))
+        ),
+    }
+}
+
+crate::cli::projection::cli_params! {
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
     pub struct StepsAddParams => StepsAddProjection {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub pane_id: Option<String> => pane(),

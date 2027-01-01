@@ -4,8 +4,9 @@ use super::file::{clean_details, clean_name, same_name, StepDefinition, MAX_STEP
 use super::StepsError;
 
 const MAX_NOTE_CHARS: usize = 300;
-const PENDING_ADVICE: &str = "enter each one with `stockade steps set`, or skip the ones the task \
-                              does not need with `stockade steps skip` and a reason";
+const PENDING_ADVICE: &str = "enter each one with `stockade steps set`, skip the ones the task \
+                              does not need with `stockade steps skip` and a reason, or record the \
+                              ones already done with `stockade steps mark --done`";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum StepStatus {
@@ -167,6 +168,32 @@ impl Task {
         }
         if let Some(current) = current {
             self.enter_next(current, now);
+        }
+        Ok(())
+    }
+
+    /// Record `steps` that were done without being reported, all or none. The current one is
+    /// done when the agent moves on, so it is refused.
+    pub(crate) fn mark_done(&mut self, steps: &[&str]) -> Result<(), StepsError> {
+        let targets = steps
+            .iter()
+            .map(|step| self.find_kept(step))
+            .collect::<Result<Vec<_>, _>>()?;
+        if let Some(current) = self
+            .current_index()
+            .filter(|current| targets.contains(current))
+        {
+            return Err(StepsError::new(
+                "step_current",
+                format!(
+                    "\"{}\" is the current step; it counts as done when you move on",
+                    self.steps[current].name
+                ),
+            ));
+        }
+        for target in targets {
+            self.steps[target].status = StepStatus::Done;
+            self.steps[target].note = None;
         }
         Ok(())
     }
@@ -422,6 +449,25 @@ mod tests {
     fn current(task: &Task) -> Option<String> {
         task.progress()
             .map(|at| format!("{}/{} {}", at.position, at.total, at.name))
+    }
+
+    #[test]
+    fn steps_done_without_being_reported_are_marked_all_or_none() {
+        let mut task = test_task(10);
+        task.skip(&["Code"], Some("no".into()), 20).unwrap();
+        assert_eq!(
+            task.mark_done(&["Tests", "Plan"]).unwrap_err().code,
+            "step_current"
+        );
+        assert_eq!(statuses(&task), [Pending, Skipped, Pending, Pending]);
+
+        task.mark_done(&["Code", "Tests"]).unwrap();
+        assert_eq!(statuses(&task), [Pending, Done, Done, Pending]);
+        assert_eq!(task.steps[1].note, None);
+        // Now nothing pending stands between the agent and the last step.
+        task.go_to("Docs", 30).unwrap();
+        task.finish(40).unwrap();
+        assert_eq!(statuses(&task), [Done, Done, Done, Done]);
     }
 
     #[test]
