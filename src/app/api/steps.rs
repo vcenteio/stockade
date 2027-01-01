@@ -5,11 +5,15 @@ use crate::agent_steps::file::{self, StepDefinition};
 use crate::agent_steps::task::{StepStatus, Task};
 use crate::agent_steps::StepsError;
 use crate::api::schema::{
-    AgentSessionInfo, ResponseResult, StepInfo, StepInfoStatus, StepsAddParams, StepsInfo,
-    StepsMarkParams, StepsSetParams, StepsSkipParams, StepsStartParams, StepsStepTarget,
-    StepsTarget, StepsTask,
+    AgentSessionInfo, ResponseResult, StepInfo, StepInfoStatus, StepsAddParams, StepsHistory,
+    StepsHistoryEntry, StepsHistoryParams, StepsInfo, StepsMarkParams, StepsSetParams,
+    StepsSkipParams, StepsStartParams, StepsStepTarget, StepsTarget, StepsTask,
 };
 use crate::app::App;
+
+const DEFAULT_HISTORY: u32 = 5;
+/// Requests run on the server's event loop, so one answer stays small.
+const MAX_HISTORY: u32 = 50;
 
 /// The pane a request is about, resolved.
 struct StepsPane {
@@ -27,6 +31,16 @@ impl StepsPane {
             self.session.as_ref(),
             &self.pane_id,
         ))
+    }
+
+    /// Who the pane's task belongs to, for requests that need an agent.
+    fn agent_owner(&self) -> Result<String, StepsError> {
+        self.owner().ok_or_else(|| {
+            StepsError::new(
+                "agent_not_found",
+                format!("pane {} has no agent", self.pane_id),
+            )
+        })
     }
 
     fn definitions(&self) -> Result<Option<(PathBuf, Vec<StepDefinition>)>, StepsError> {
@@ -94,6 +108,26 @@ impl App {
                 })
             });
         respond(id, result)
+    }
+
+    pub(super) fn handle_steps_history(
+        &mut self,
+        id: String,
+        params: StepsHistoryParams,
+    ) -> String {
+        let limit = params.limit.unwrap_or(DEFAULT_HISTORY).min(MAX_HISTORY);
+        let result = self.steps_pane(params.pane_id, None).and_then(|pane| {
+            let tasks = self.agent_steps.finished(&pane.agent_owner()?, limit)?;
+            let now = crate::time::unix_ms();
+            Ok(StepsHistory {
+                pane_id: pane.pane_id,
+                tasks: tasks.iter().map(|task| history_entry(task, now)).collect(),
+            })
+        });
+        match result {
+            Ok(history) => encode_success(id, ResponseResult::StepsHistory { history }),
+            Err(error) => encode_error(id, error.code, error.message),
+        }
     }
 
     pub(super) fn handle_steps_start(&mut self, id: String, params: StepsStartParams) -> String {
@@ -203,12 +237,7 @@ impl App {
         change: impl FnOnce(&StepsPane, Option<Task>, u64) -> Result<Vec<Task>, StepsError>,
     ) -> String {
         let result = self.steps_pane(pane_id, cwd).and_then(|pane| {
-            let owner = pane.owner().ok_or_else(|| {
-                StepsError::new(
-                    "agent_not_found",
-                    format!("pane {} has no agent", pane.pane_id),
-                )
-            })?;
+            let owner = pane.agent_owner()?;
             let now = crate::time::unix_ms();
             let mut before = None;
             let task = self
@@ -259,37 +288,58 @@ fn respond(id: String, result: Result<StepsInfo, StepsError>) -> String {
 }
 
 fn task_info(pane_id: String, task: &Task, now: u64) -> StepsInfo {
-    let current = task.current_index();
     StepsInfo {
         pane_id,
         file: Some(task.file.clone()),
-        task: Some(StepsTask {
-            id: task.id.unwrap_or_default(),
-            title: task.title.clone(),
-            started_unix_ms: task.started_unix_ms,
-            finished_unix_ms: task.finished_unix_ms,
-        }),
-        steps: task
-            .steps
-            .iter()
-            .enumerate()
-            .map(|(index, step)| StepInfo {
-                name: step.name.clone(),
-                status: match step.status {
-                    _ if step.removed => StepInfoStatus::Removed,
-                    _ if current == Some(index) => StepInfoStatus::Current,
-                    StepStatus::Pending => StepInfoStatus::Pending,
-                    StepStatus::Done => StepInfoStatus::Done,
-                    StepStatus::Skipped => StepInfoStatus::Skipped,
-                },
-                details: step.details.clone(),
-                added: step.added,
-                reason: step.note.clone(),
-                spent_ms: task.spent_ms(step, now),
-            })
-            .collect(),
+        task: Some(task_summary(task)),
+        steps: task_steps(task, now),
         entered: false,
     }
+}
+
+/// A task that is over, without the instructions of its steps.
+fn history_entry(task: &Task, now: u64) -> StepsHistoryEntry {
+    let mut steps = task_steps(task, now);
+    for step in &mut steps {
+        step.details.clear();
+    }
+    StepsHistoryEntry {
+        task: task_summary(task),
+        file: task.file.clone(),
+        steps,
+    }
+}
+
+fn task_summary(task: &Task) -> StepsTask {
+    StepsTask {
+        id: task.id.unwrap_or_default(),
+        title: task.title.clone(),
+        started_unix_ms: task.started_unix_ms,
+        finished_unix_ms: task.finished_unix_ms,
+        abandoned: task.abandoned,
+    }
+}
+
+fn task_steps(task: &Task, now: u64) -> Vec<StepInfo> {
+    let current = task.current_index();
+    task.steps
+        .iter()
+        .enumerate()
+        .map(|(index, step)| StepInfo {
+            name: step.name.clone(),
+            status: match step.status {
+                _ if step.removed => StepInfoStatus::Removed,
+                _ if current == Some(index) => StepInfoStatus::Current,
+                StepStatus::Pending => StepInfoStatus::Pending,
+                StepStatus::Done => StepInfoStatus::Done,
+                StepStatus::Skipped => StepInfoStatus::Skipped,
+            },
+            details: step.details.clone(),
+            added: step.added,
+            reason: step.note.clone(),
+            spent_ms: task.spent_ms(step, now),
+        })
+        .collect()
 }
 
 #[cfg(test)]
@@ -495,6 +545,39 @@ mod tests {
                 .unwrap(),
             ["current Plan", "pending Code", "pending Docs"]
         );
+    }
+
+    #[test]
+    fn finished_and_abandoned_tasks_can_be_read_back() {
+        let mut fixture = Fixture::with_agent();
+        fixture.write("## Plan\nThink.\n## Code\n");
+        let history = |fixture: &mut Fixture, params: Value| {
+            fixture.respond("steps.history", params)["result"]["history"]["tasks"].clone()
+        };
+        assert_eq!(history(&mut fixture, json!({})), json!([]));
+
+        fixture
+            .call("steps.start", json!({"title": "Dropped"}))
+            .unwrap();
+        fixture
+            .call("steps.start", json!({"title": "Kept", "replace": true}))
+            .unwrap();
+        fixture
+            .call("steps.skip", json!({"step": "Code", "reason": "no code"}))
+            .unwrap();
+        fixture.call("steps.finish", json!({})).unwrap();
+
+        let tasks = history(&mut fixture, json!({}));
+        let kept = &tasks[0];
+        assert_eq!(kept["task"]["title"], "Kept");
+        assert_eq!(kept["task"]["abandoned"], Value::Null);
+        assert_eq!(kept["steps"][0]["status"], "done");
+        assert_eq!(kept["steps"][0]["details"], Value::Null);
+        assert_eq!(kept["steps"][1]["reason"], "no code");
+        let dropped = &tasks[1];
+        assert_eq!(dropped["task"]["abandoned"], true);
+        assert_eq!(dropped["steps"][0]["status"], "pending");
+        assert_eq!(history(&mut fixture, json!({"limit": 1})), json!([kept]));
     }
 
     #[test]

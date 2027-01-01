@@ -93,6 +93,19 @@ impl Store {
         load_active(&transaction, owner)
     }
 
+    /// The owner's finished and abandoned tasks, the most recent first.
+    pub(crate) fn finished(&mut self, owner: &str, limit: u32) -> Result<Vec<Task>, StepsError> {
+        let transaction = self.connection.transaction()?;
+        let ids = transaction
+            .prepare(
+                "SELECT id FROM task WHERE owner = ?1 AND finished_ms IS NOT NULL
+                 ORDER BY finished_ms DESC, id DESC LIMIT ?2",
+            )?
+            .query_map(params![owner, limit], |row| row.get::<_, i64>(0))?
+            .collect::<Result<Vec<_>, _>>()?;
+        ids.into_iter().map(|id| load(&transaction, id)).collect()
+    }
+
     /// Every unfinished task with its owner, the most recent first.
     pub(crate) fn all_active(&mut self, limit: u32) -> Result<Vec<(String, Task)>, StepsError> {
         let transaction = self.connection.transaction()?;
@@ -129,32 +142,39 @@ impl Store {
 }
 
 fn load_active(transaction: &Transaction, owner: &str) -> Result<Option<Task>, StepsError> {
-    let task = transaction
+    let id = transaction
         .query_row(
-            "SELECT id, agent, file, title, current_step, current_since_ms, started_ms
-             FROM task WHERE owner = ?1 AND finished_ms IS NULL",
+            "SELECT id FROM task WHERE owner = ?1 AND finished_ms IS NULL",
             [owner],
-            |row| {
-                let step: Option<i64> = row.get(4)?;
-                let since: Option<i64> = row.get(5)?;
-                Ok(Task {
-                    id: Some(row.get(0)?),
-                    agent: row.get(1)?,
-                    file: row.get(2)?,
-                    title: row.get(3)?,
-                    steps: Vec::new(),
-                    current: step.zip(since.map(from_db)),
-                    // Zero stands for a task that has not started.
-                    started_unix_ms: Some(from_db(row.get(6)?)).filter(|ms| *ms > 0),
-                    finished_unix_ms: None,
-                    abandoned: false,
-                })
-            },
+            |row| row.get::<_, i64>(0),
         )
         .optional()?;
-    let Some(mut task) = task else {
-        return Ok(None);
-    };
+    id.map(|id| load(transaction, id)).transpose()
+}
+
+fn load(transaction: &Transaction, id: i64) -> Result<Task, StepsError> {
+    let mut task = transaction.query_row(
+        "SELECT id, agent, file, title, current_step, current_since_ms, started_ms,
+         finished_ms, abandoned
+         FROM task WHERE id = ?1",
+        [id],
+        |row| {
+            let step: Option<i64> = row.get(4)?;
+            let since: Option<i64> = row.get(5)?;
+            Ok(Task {
+                id: Some(row.get(0)?),
+                agent: row.get(1)?,
+                file: row.get(2)?,
+                title: row.get(3)?,
+                steps: Vec::new(),
+                current: step.zip(since.map(from_db)),
+                // Zero stands for a task that has not started.
+                started_unix_ms: Some(from_db(row.get(6)?)).filter(|ms| *ms > 0),
+                finished_unix_ms: row.get::<_, Option<i64>>(7)?.map(from_db),
+                abandoned: row.get(8)?,
+            })
+        },
+    )?;
     task.steps = transaction
         .prepare(
             "SELECT id, name, details, added, status, note, spent_ms, removed
@@ -173,7 +193,7 @@ fn load_active(transaction: &Transaction, owner: &str) -> Result<Option<Task>, S
             })
         })?
         .collect::<Result<_, _>>()?;
-    Ok(Some(task))
+    Ok(task)
 }
 
 fn save(transaction: &Transaction, owner: &str, task: &mut Task) -> Result<(), StepsError> {
@@ -328,6 +348,11 @@ mod tests {
             })
             .unwrap();
         assert_eq!(abandoned, 1, "the replaced task was not finished");
+        let old = store.finished("me", 5).unwrap();
+        assert_eq!(old.len(), 1);
+        assert!(old[0].abandoned);
+        assert_eq!(old[0].finished_unix_ms, Some(2));
+        assert!(store.finished("other", 5).unwrap().is_empty());
     }
 
     #[test]

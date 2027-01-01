@@ -128,6 +128,7 @@ operations::define_operations! {
     PaneReportMetadata(PaneReportMetadataParams) => "pane.report_metadata", true, false;
     PaneReportBackgroundJobs(PaneReportBackgroundJobsParams) => "pane.report_background_jobs", true, false;
     StepsList(StepsTarget) => "steps.list", false, true;
+    StepsHistory(StepsHistoryParams) => "steps.history", false, false;
     StepsStart(StepsStartParams) => "steps.start", true, false;
     StepsSet(StepsSetParams) => "steps.set", true, false;
     StepsSkip(StepsSkipParams) => "steps.skip", true, false;

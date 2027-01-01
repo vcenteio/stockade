@@ -145,6 +145,40 @@ crate::cli::projection::cli_params! {
     }
 }
 
+crate::cli::projection::cli_params! {
+    #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+    pub struct StepsHistoryParams => StepsHistoryProjection {
+        /// The focused pane when omitted.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub pane_id: Option<String> => pane(),
+        /// How many tasks to return, the most recent first: 5 when omitted, 50 at most.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub limit: Option<u32> => Field::new(None).input(
+            Input::value("limit", "N", |slot: &mut Option<u32>, value| {
+                *slot = Some(crate::cli::parse_u32_flag("--limit", value)?);
+                Ok(())
+            })
+            .help("How many tasks to show (default: 5)")
+        ),
+    }
+}
+
+/// The tasks an agent finished or gave up in its conversation, the most recent first.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+pub struct StepsHistory {
+    pub pane_id: String,
+    pub tasks: Vec<StepsHistoryEntry>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+pub struct StepsHistoryEntry {
+    pub task: StepsTask,
+    /// The STEPS.md the steps came from.
+    pub file: String,
+    /// Without their details.
+    pub steps: Vec<StepInfo>,
+}
+
 /// A step of the agent's task, for changes only the user makes.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct StepsStepTarget {
@@ -177,6 +211,9 @@ pub struct StepsTask {
     pub started_unix_ms: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub finished_unix_ms: Option<u64>,
+    /// Another task took its place before it was done.
+    #[serde(default, skip_serializing_if = "super::is_false")]
+    pub abandoned: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]

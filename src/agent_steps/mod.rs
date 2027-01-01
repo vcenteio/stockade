@@ -94,6 +94,15 @@ impl AgentSteps {
         Ok(task)
     }
 
+    /// The owner's tasks that are over, the most recent first.
+    pub(crate) fn finished(&mut self, owner: &str, limit: u32) -> Result<Vec<Task>, StepsError> {
+        // As in `active`: asking creates nothing.
+        if self.store.is_none() && self.path.as_ref().is_some_and(|path| !path.exists()) {
+            return Ok(Vec::new());
+        }
+        self.store()?.finished(owner, limit)
+    }
+
     /// Change the owner's active task; see [`Store::change`]. Returns the last task stored.
     pub(crate) fn change(
         &mut self,

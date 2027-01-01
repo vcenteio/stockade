@@ -2,8 +2,8 @@ use clap::{Arg, ArgAction, Command};
 
 use super::projection::{self, Leaf, ParseError};
 use crate::api::schema::steps::{
-    StepsAddProjection, StepsMarkProjection, StepsSetProjection, StepsSkipProjection,
-    StepsStartProjection, StepsTargetProjection,
+    StepsAddProjection, StepsHistoryProjection, StepsMarkProjection, StepsSetProjection,
+    StepsSkipProjection, StepsStartProjection, StepsTargetProjection,
 };
 use crate::api::schema::{Method, Request, StepInfo, StepInfoStatus, StepsInfo};
 
@@ -28,6 +28,12 @@ const LEAVES: &[Leaf] = &[
         "Show the steps and the one the agent is in",
         StepsTargetProjection,
         StepsList
+    ),
+    leaf!(
+        "history",
+        "Show the tasks already finished or given up",
+        StepsHistoryProjection,
+        StepsHistory
     ),
     leaf!(
         "start",
@@ -72,8 +78,8 @@ pub(crate) fn command() -> Command {
         .about("Follow the steps of the project's STEPS.md")
         .subcommands(LEAVES.iter().map(|leaf| {
             match leaf.name {
-                // Always prints everything.
-                "list" => leaf.command(),
+                // Always print JSON.
+                "list" | "history" => leaf.command(),
                 _ => leaf.command().arg(
                     Arg::new("json")
                         .long("json")
@@ -117,9 +123,9 @@ pub(super) fn run_steps_command(args: &[String]) -> std::io::Result<i32> {
 
 fn wants_json(args: &[String]) -> bool {
     projection::parse(command(), args, |matches| {
-        Ok(matches
-            .subcommand()
-            .is_some_and(|(name, matches)| name != "list" && matches.get_flag("json")))
+        Ok(matches.subcommand().is_some_and(|(name, matches)| {
+            !matches!(name, "list" | "history") && matches.get_flag("json")
+        }))
     })
     .unwrap_or(false)
 }
@@ -189,7 +195,10 @@ fn request(
     cwd: Option<String>,
 ) -> Result<Request, ParseError> {
     let mut request = projection::group_request(command(), LEAVES, args)?;
+    // The history is in the database; no directory matters.
+    let mut no_cwd = None;
     let (pane_slot, cwd_slot) = match &mut request.method {
+        Method::StepsHistory(params) => (&mut params.pane_id, &mut no_cwd),
         Method::StepsList(params) | Method::StepsFinish(params) => {
             (&mut params.pane_id, &mut params.cwd)
         }
@@ -242,6 +251,10 @@ mod tests {
             (
                 vec!["list"],
                 serde_json::json!(["steps.list", {"pane_id": "w1:p1", "cwd": "/repo"}]),
+            ),
+            (
+                vec!["history", "--limit", "2"],
+                serde_json::json!(["steps.history", {"pane_id": "w1:p1", "limit": 2}]),
             ),
             (
                 vec!["start", "--title", "Fix", "--replace"],
@@ -367,6 +380,7 @@ mod tests {
         assert!(!json(&["set", "Code"]));
         assert!(!json(&["start", "--title", "--json"]));
         assert!(!json(&["list"]));
+        assert!(!json(&["history"]));
     }
 
     #[test]
