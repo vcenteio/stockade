@@ -43,6 +43,8 @@ CREATE TABLE task_step (
 );
 ",
     "ALTER TABLE task_step ADD COLUMN removed INTEGER NOT NULL DEFAULT 0;",
+    // Tasks given up before this stay recorded as finished: nothing tells them apart.
+    "ALTER TABLE task ADD COLUMN abandoned INTEGER NOT NULL DEFAULT 0;",
 ];
 
 pub(crate) struct Store {
@@ -145,6 +147,7 @@ fn load_active(transaction: &Transaction, owner: &str) -> Result<Option<Task>, S
                     // Zero stands for a task that has not started.
                     started_unix_ms: Some(from_db(row.get(6)?)).filter(|ms| *ms > 0),
                     finished_unix_ms: None,
+                    abandoned: false,
                 })
             },
         )
@@ -187,7 +190,7 @@ fn save(transaction: &Transaction, owner: &str, task: &mut Task) -> Result<(), S
     task.id = Some(id);
     transaction.execute(
         "UPDATE task SET current_step = ?2, current_since_ms = ?3, finished_ms = ?4,
-         started_ms = ?5, title = ?6 WHERE id = ?1",
+         started_ms = ?5, title = ?6, abandoned = ?7 WHERE id = ?1",
         params![
             id,
             task.current.map(|(step, _)| step),
@@ -195,6 +198,7 @@ fn save(transaction: &Transaction, owner: &str, task: &mut Task) -> Result<(), S
             task.finished_unix_ms.map(to_db),
             to_db(task.started_unix_ms.unwrap_or(0)),
             task.title,
+            task.abandoned,
         ],
     )?;
     transaction.execute("DELETE FROM task_step WHERE task_id = ?1", [id])?;
@@ -317,6 +321,13 @@ mod tests {
             .query_row("SELECT count(*) FROM task", [], |row| row.get(0))
             .unwrap();
         assert_eq!(all, 2, "finished tasks stay as history");
+        let abandoned: u32 = store
+            .connection
+            .query_row("SELECT count(*) FROM task WHERE abandoned", [], |row| {
+                row.get(0)
+            })
+            .unwrap();
+        assert_eq!(abandoned, 1, "the replaced task was not finished");
     }
 
     #[test]

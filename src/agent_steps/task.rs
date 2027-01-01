@@ -46,6 +46,8 @@ pub(crate) struct Task {
     /// Missing while nobody works on it: the list can be changed before.
     pub(crate) started_unix_ms: Option<u64>,
     pub(crate) finished_unix_ms: Option<u64>,
+    /// Another task took its place before it was done.
+    pub(crate) abandoned: bool,
 }
 
 /// What the agent panel shows for a task.
@@ -80,6 +82,7 @@ impl Task {
             steps,
             started_unix_ms: None,
             finished_unix_ms: None,
+            abandoned: false,
         }
     }
 
@@ -327,6 +330,7 @@ impl Task {
     pub(crate) fn abandon(&mut self, now: u64) {
         self.leave_current(now);
         self.finished_unix_ms = Some(now);
+        self.abandoned = true;
     }
 
     pub(crate) fn current_index(&self) -> Option<usize> {
